@@ -173,14 +173,115 @@ export function TimePickerRow({
   );
 }
 
+export type TimeWheelPickerProps = {
+  hour: number;
+  minute: number;
+  onChangeHour: (hour: number) => void;
+  onChangeMinute: (minute: number) => void;
+  palette: Palette;
+  hourLabel?: string;
+  minuteLabel?: string;
+  hint?: string;
+  compact?: boolean;
+  cardBg?: string;
+};
+
+export function TimeWheelPicker({
+  hour,
+  minute,
+  onChangeHour,
+  onChangeMinute,
+  palette,
+  hourLabel = 'Giờ',
+  minuteLabel = 'Phút',
+  hint = 'Vuốt lên / xuống để chọn giờ & phút',
+  compact = false,
+  cardBg,
+}: TimeWheelPickerProps) {
+  const itemHeight = compact ? 38 : ITEM_HEIGHT;
+  const visibleItems = compact ? 3 : VISIBLE_ITEMS;
+  const wheelHeight = itemHeight * visibleItems;
+  const sidePad = itemHeight * Math.floor(visibleItems / 2);
+
+  return (
+    <View style={[styles.wheelCard, { backgroundColor: cardBg ?? palette.bg, borderColor: palette.border }]}>
+      <View style={styles.wheelLabelsRow}>
+        <Text style={[TYPE.captionStrong, styles.wheelLabel, { color: palette.textMuted }]}>
+          {hourLabel}
+        </Text>
+        <View style={styles.colonSpacer} />
+        <Text style={[TYPE.captionStrong, styles.wheelLabel, { color: palette.textMuted }]}>
+          {minuteLabel}
+        </Text>
+      </View>
+
+      <View style={[styles.wheelStage, { height: wheelHeight }]}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.centerBand,
+            {
+              top: sidePad,
+              height: itemHeight,
+              backgroundColor: palette.primarySoft,
+              borderColor: palette.borderStrong,
+            },
+          ]}
+        />
+
+        <WheelColumn
+          items={HOURS}
+          value={hour}
+          onChange={onChangeHour}
+          palette={palette}
+          itemHeight={itemHeight}
+          wheelHeight={wheelHeight}
+          sidePad={sidePad}
+        />
+
+        <View pointerEvents="none" style={[styles.colonWrap, { height: wheelHeight }]}>
+          <Text style={[styles.colonText, { color: palette.primaryStrong }]}>:</Text>
+        </View>
+
+        <WheelColumn
+          items={MINUTES}
+          value={minute}
+          onChange={onChangeMinute}
+          palette={palette}
+          itemHeight={itemHeight}
+          wheelHeight={wheelHeight}
+          sidePad={sidePad}
+        />
+      </View>
+
+      {Boolean(hint) && (
+        <Text style={[TYPE.tiny, { color: palette.textMuted, textAlign: 'center' }]}>
+          {hint}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 type WheelProps = {
   items: readonly number[];
   value: number;
   onChange: (next: number) => void;
   palette: Palette;
+  itemHeight?: number;
+  wheelHeight?: number;
+  sidePad?: number;
 };
 
-function WheelColumn({ items, value, onChange, palette }: WheelProps) {
+function WheelColumn({
+  items,
+  value,
+  onChange,
+  palette,
+  itemHeight = ITEM_HEIGHT,
+  wheelHeight = WHEEL_HEIGHT,
+  sidePad = SIDE_PAD,
+}: WheelProps) {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastEmitted = useRef(value);
@@ -193,12 +294,12 @@ function WheelColumn({ items, value, onChange, palette }: WheelProps) {
       return;
     }
     lastEmitted.current = value;
-    const targetY = value * ITEM_HEIGHT;
+    const targetY = value * itemHeight;
     const t = setTimeout(() => {
       scrollRef.current?.scrollTo({ y: targetY, animated: false });
-    }, 0);
+    }, 24);
     return () => clearTimeout(t);
-  }, [value]);
+  }, [value, itemHeight]);
 
   useEffect(() => {
     return () => {
@@ -207,7 +308,7 @@ function WheelColumn({ items, value, onChange, palette }: WheelProps) {
   }, []);
 
   const commitIndex = (rawY: number, snapBack: boolean) => {
-    const idx = Math.max(0, Math.min(items.length - 1, Math.round(rawY / ITEM_HEIGHT)));
+    const idx = Math.max(0, Math.min(items.length - 1, Math.round(rawY / itemHeight)));
     if (idx !== lastEmitted.current) {
       lastEmitted.current = idx;
       ignoreNextSync.current = true;
@@ -215,7 +316,7 @@ function WheelColumn({ items, value, onChange, palette }: WheelProps) {
       onChange(idx);
     }
     if (snapBack) {
-      const snappedY = idx * ITEM_HEIGHT;
+      const snappedY = idx * itemHeight;
       if (Math.abs(rawY - snappedY) > 1) {
         scrollRef.current?.scrollTo({ y: snappedY, animated: true });
       }
@@ -224,7 +325,7 @@ function WheelColumn({ items, value, onChange, palette }: WheelProps) {
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
-    const idx = Math.max(0, Math.min(items.length - 1, Math.round(y / ITEM_HEIGHT)));
+    const idx = Math.max(0, Math.min(items.length - 1, Math.round(y / itemHeight)));
     if (idx !== lastEmitted.current) {
       lastEmitted.current = idx;
       ignoreNextSync.current = true;
@@ -246,7 +347,7 @@ function WheelColumn({ items, value, onChange, palette }: WheelProps) {
     ignoreNextSync.current = true;
     Haptics.selectionAsync().catch(() => {});
     onChange(idx);
-    scrollRef.current?.scrollTo({ y: idx * ITEM_HEIGHT, animated: true });
+    scrollRef.current?.scrollTo({ y: idx * itemHeight, animated: true });
   };
 
   const webWheelStyle =
@@ -266,12 +367,12 @@ function WheelColumn({ items, value, onChange, palette }: WheelProps) {
       : undefined;
 
   return (
-    <View style={styles.columnWrap}>
+    <View style={[styles.columnWrap, { height: wheelHeight }]}>
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
-        snapToInterval={ITEM_HEIGHT}
+        snapToInterval={itemHeight}
         decelerationRate="fast"
         scrollEventThrottle={16}
         onScroll={handleScroll}
@@ -281,7 +382,7 @@ function WheelColumn({ items, value, onChange, palette }: WheelProps) {
             commitIndex(e.nativeEvent.contentOffset.y, false);
           }
         }}
-        contentContainerStyle={styles.wheelContent}
+        contentContainerStyle={{ paddingVertical: sidePad }}
         style={[styles.wheelScroll, webWheelStyle]}
       >
         {items.map((item) => {
@@ -294,7 +395,7 @@ function WheelColumn({ items, value, onChange, palette }: WheelProps) {
             <Pressable
               key={item}
               onPress={() => handleTapItem(item)}
-              style={[styles.wheelItem, webItemStyle]}
+              style={[styles.wheelItem, { height: itemHeight }, webItemStyle]}
             >
               <Text
                 style={{

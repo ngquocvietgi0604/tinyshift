@@ -21,6 +21,7 @@ import {
 } from '../utils/notifications';
 import { pad2 } from '../utils/time';
 import { Icon as Feather } from './Icon';
+import { TimeWheelPicker } from './TimePickerRow';
 
 const THEME_KEYS: ThemeKey[] = ['peach', 'mint', 'lavender', 'butter', 'sky'];
 
@@ -57,8 +58,8 @@ export function SettingsSheet({
   onUpdateReminder,
   onNotify,
 }: Props) {
-  const [hourText, setHourText] = useState(pad2(reminder.hour));
-  const [minuteText, setMinuteText] = useState(pad2(reminder.minute));
+  const [hour, setHour] = useState(reminder.hour);
+  const [minute, setMinute] = useState(reminder.minute);
   const [title, setTitle] = useState(reminder.title);
   const [message, setMessage] = useState(reminder.message);
   const [busy, setBusy] = useState<'toggle' | 'save' | null>(null);
@@ -66,8 +67,8 @@ export function SettingsSheet({
 
   useEffect(() => {
     if (!visible) return;
-    setHourText(pad2(reminder.hour));
-    setMinuteText(pad2(reminder.minute));
+    setHour(reminder.hour);
+    setMinute(reminder.minute);
     setTitle(reminder.title);
     setMessage(reminder.message);
     getPushSupportState()
@@ -75,34 +76,19 @@ export function SettingsSheet({
       .catch(() => setSupportInfo(null));
   }, [visible, reminder.hour, reminder.minute, reminder.title, reminder.message]);
 
-  const parsedHour = Math.max(0, Math.min(23, Number.parseInt(hourText || '0', 10) || 0));
-  const parsedMinute = Math.max(0, Math.min(59, Number.parseInt(minuteText || '0', 10) || 0));
-
   const buildDraft = (enabled: boolean): ReminderSettings => ({
     enabled,
-    hour: parsedHour,
-    minute: parsedMinute,
+    hour,
+    minute,
     title: title.trim() || DEFAULT_TITLE,
     message: message.trim() || DEFAULT_MESSAGE,
   });
 
   const isDirty =
-    parsedHour !== reminder.hour ||
-    parsedMinute !== reminder.minute ||
+    hour !== reminder.hour ||
+    minute !== reminder.minute ||
     (title.trim() || DEFAULT_TITLE) !== reminder.title ||
     (message.trim() || DEFAULT_MESSAGE) !== reminder.message;
-
-  const stepHour = (delta: number) => {
-    Haptics.selectionAsync().catch(() => {});
-    const next = (parsedHour + delta + 24) % 24;
-    setHourText(pad2(next));
-  };
-
-  const stepMinute = (delta: number) => {
-    Haptics.selectionAsync().catch(() => {});
-    const next = (parsedMinute + delta + 60) % 60;
-    setMinuteText(pad2(next));
-  };
 
   const handleToggleEnabled = async () => {
     if (busy) return;
@@ -134,8 +120,6 @@ export function SettingsSheet({
     if (busy) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     const next = buildDraft(reminder.enabled);
-    setHourText(pad2(next.hour));
-    setMinuteText(pad2(next.minute));
     setTitle(next.title);
     setMessage(next.message);
 
@@ -263,78 +247,32 @@ export function SettingsSheet({
                 </View>
               )}
 
-              {/* Time selector */}
+              {/* Time selector (swipe wheel like shift time picker) */}
               <View style={styles.fieldGroup}>
                 <Text style={[TYPE.captionStrong, { color: palette.textMuted }]}>
                   Giờ thông báo hàng ngày
                 </Text>
 
-                <View style={styles.stepperRow}>
-                  <View style={[styles.stepperBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-                    <Pressable
-                      onPress={() => stepHour(-1)}
-                      style={[styles.stepBtn, { backgroundColor: palette.surfaceSoft }]}
-                      accessibilityLabel="Giảm giờ"
-                    >
-                      <Text style={[TYPE.bodyStrong, { color: palette.text }]}>−</Text>
-                    </Pressable>
-                    <TextInput
-                      value={hourText}
-                      onChangeText={(txt) => setHourText(txt.replace(/\D/g, '').slice(0, 2))}
-                      onBlur={() => setHourText(pad2(parsedHour))}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                      style={[TYPE.title, styles.timeInput, { color: palette.primaryStrong }]}
-                      accessibilityLabel="Giờ"
-                    />
-                    <Pressable
-                      onPress={() => stepHour(1)}
-                      style={[styles.stepBtn, { backgroundColor: palette.surfaceSoft }]}
-                      accessibilityLabel="Tăng giờ"
-                    >
-                      <Text style={[TYPE.bodyStrong, { color: palette.text }]}>+</Text>
-                    </Pressable>
-                  </View>
-
-                  <Text style={[TYPE.title, { color: palette.textMuted }]}>:</Text>
-
-                  <View style={[styles.stepperBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-                    <Pressable
-                      onPress={() => stepMinute(-1)}
-                      style={[styles.stepBtn, { backgroundColor: palette.surfaceSoft }]}
-                      accessibilityLabel="Giảm phút"
-                    >
-                      <Text style={[TYPE.bodyStrong, { color: palette.text }]}>−</Text>
-                    </Pressable>
-                    <TextInput
-                      value={minuteText}
-                      onChangeText={(txt) => setMinuteText(txt.replace(/\D/g, '').slice(0, 2))}
-                      onBlur={() => setMinuteText(pad2(parsedMinute))}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                      style={[TYPE.title, styles.timeInput, { color: palette.primaryStrong }]}
-                      accessibilityLabel="Phút"
-                    />
-                    <Pressable
-                      onPress={() => stepMinute(1)}
-                      style={[styles.stepBtn, { backgroundColor: palette.surfaceSoft }]}
-                      accessibilityLabel="Tăng phút"
-                    >
-                      <Text style={[TYPE.bodyStrong, { color: palette.text }]}>+</Text>
-                    </Pressable>
-                  </View>
-                </View>
+                <TimeWheelPicker
+                  hour={hour}
+                  minute={minute}
+                  onChangeHour={setHour}
+                  onChangeMinute={setMinute}
+                  palette={palette}
+                  cardBg={palette.surface}
+                  compact
+                />
 
                 <View style={styles.chipRow}>
                   {QUICK_TIMES.map((qt) => {
-                    const active = parsedHour === qt.hour && parsedMinute === qt.minute;
+                    const active = hour === qt.hour && minute === qt.minute;
                     return (
                       <Pressable
                         key={qt.label}
                         onPress={() => {
                           Haptics.selectionAsync().catch(() => {});
-                          setHourText(pad2(qt.hour));
-                          setMinuteText(pad2(qt.minute));
+                          setHour(qt.hour);
+                          setMinute(qt.minute);
                         }}
                         style={[
                           styles.chip,
@@ -544,33 +482,6 @@ const styles = StyleSheet.create({
   },
   fieldGroup: {
     gap: 6,
-  },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACE.sm,
-  },
-  stepperBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: RADIUS.md,
-    borderWidth: 1.2,
-    padding: 5,
-  },
-  stepBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timeInput: {
-    width: 48,
-    textAlign: 'center',
-    paddingVertical: 2,
   },
   chipRow: {
     flexDirection: 'row',
