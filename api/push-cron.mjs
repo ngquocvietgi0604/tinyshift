@@ -75,6 +75,7 @@ export default async function handler(req, res) {
     let removed = 0;
     let skipped = 0;
     const errors = [];
+    const details = [];
 
     for (const { id, record } of entries) {
       if (!record || !record.enabled || !record.subscription) {
@@ -83,13 +84,24 @@ export default async function handler(req, res) {
       }
 
       const local = getLocalClock(now, record.timezone);
-      const targetMinutes = (Number(record.hour) || 0) * 60 + (Number(record.minute) || 0);
+      const targetHour = Number(record.hour) || 0;
+      const targetMinute = Number(record.minute) || 0;
+      const targetMinutes = targetHour * 60 + targetMinute;
       const diff = local.totalMinutes - targetMinutes;
+      const scheduledStr = `${String(targetHour).padStart(2, '0')}:${String(targetMinute).padStart(2, '0')}`;
+      const localNowStr = `${String(local.hour).padStart(2, '0')}:${String(local.minute).padStart(2, '0')}`;
 
       // 10-minute grace window so even 1–5 min cron intervals never miss, and only once per local day.
       const isDue = diff >= 0 && diff < 10 && record.lastSentDate !== local.dateKey;
       if (!isDue) {
         skipped += 1;
+        details.push({
+          scheduled: scheduledStr,
+          localNow: localNowStr,
+          timezone: record.timezone || 'Asia/Ho_Chi_Minh',
+          lastSentDate: record.lastSentDate || null,
+          status: record.lastSentDate === local.dateKey ? 'already_sent_today' : 'not_due',
+        });
         continue;
       }
 
@@ -108,6 +120,13 @@ export default async function handler(req, res) {
           ...record,
           lastSentDate: local.dateKey,
         });
+        details.push({
+          scheduled: scheduledStr,
+          localNow: localNowStr,
+          timezone: record.timezone || 'Asia/Ho_Chi_Minh',
+          lastSentDate: local.dateKey,
+          status: 'sent',
+        });
       } catch (err) {
         if (err?.statusCode === 404 || err?.statusCode === 410) {
           await deleteSubscriptionRecord(id).catch(() => {});
@@ -125,6 +144,7 @@ export default async function handler(req, res) {
       skipped,
       removed,
       errors,
+      details,
     });
   } catch (err) {
     return res.status(500).json({ error: err?.message || 'Cron execution failed' });

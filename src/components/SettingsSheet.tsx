@@ -64,6 +64,13 @@ export function SettingsSheet({
   const [message, setMessage] = useState(reminder.message);
   const [busy, setBusy] = useState<'toggle' | 'save' | null>(null);
   const [supportInfo, setSupportInfo] = useState<{ state: PushSupportState; detail?: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => setFeedback(null), 3200);
+    return () => clearTimeout(t);
+  }, [feedback]);
 
   useEffect(() => {
     if (!visible) return;
@@ -71,6 +78,7 @@ export function SettingsSheet({
     setMinute(reminder.minute);
     setTitle(reminder.title);
     setMessage(reminder.message);
+    setFeedback(null);
     getPushSupportState()
       .then((info) => setSupportInfo(info))
       .catch(() => setSupportInfo(null));
@@ -101,6 +109,7 @@ export function SettingsSheet({
       const result = await syncReminderPush(next);
       if (result.ok) {
         onUpdateReminder(next);
+        setFeedback({ ok: true, text: result.message });
         onNotify(result.message);
         if (result.supportState) {
           setSupportInfo({ state: result.supportState });
@@ -109,6 +118,7 @@ export function SettingsSheet({
         if (result.supportState) {
           setSupportInfo({ state: result.supportState, detail: result.message });
         }
+        setFeedback({ ok: false, text: result.message });
         onNotify(result.message);
       }
     } finally {
@@ -125,7 +135,9 @@ export function SettingsSheet({
 
     if (!reminder.enabled) {
       onUpdateReminder(next);
-      onNotify('Đã lưu giờ & nội dung (đang tắt thông báo)');
+      const msg = 'Đã lưu giờ & nội dung (đang tắt thông báo)';
+      setFeedback({ ok: true, text: msg });
+      onNotify(msg);
       return;
     }
 
@@ -134,8 +146,10 @@ export function SettingsSheet({
       const result = await syncReminderPush(next);
       if (result.ok) {
         onUpdateReminder(next);
+        setFeedback({ ok: true, text: result.message });
         onNotify(result.message);
       } else {
+        setFeedback({ ok: false, text: result.message });
         onNotify(result.message);
       }
     } finally {
@@ -335,6 +349,32 @@ export function SettingsSheet({
                 />
               </View>
 
+              {feedback && (
+                <View
+                  style={[
+                    styles.feedbackBox,
+                    {
+                      backgroundColor: feedback.ok ? palette.lendSoft : palette.borrowSoft,
+                      borderColor: feedback.ok ? palette.lend : palette.borrow,
+                    },
+                  ]}
+                >
+                  <Feather
+                    name={feedback.ok ? 'check-circle' : 'bell-off'}
+                    size={15}
+                    color={feedback.ok ? palette.lend : palette.borrow}
+                  />
+                  <Text
+                    style={[
+                      TYPE.captionStrong,
+                      { flex: 1, color: feedback.ok ? palette.lend : palette.borrow },
+                    ]}
+                  >
+                    {feedback.text}
+                  </Text>
+                </View>
+              )}
+
               {isDirty && (
                 <Pressable
                   onPress={handleSaveChanges}
@@ -479,6 +519,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: SPACE.sm,
     paddingVertical: 8,
+  },
+  feedbackBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 9,
   },
   fieldGroup: {
     gap: 6,
