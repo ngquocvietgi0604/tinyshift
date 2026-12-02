@@ -26,7 +26,8 @@
         "backgroundColor": "#FFEFE2"
       },
       "permissions": [
-        "WRITE_EXTERNAL_STORAGE"
+        "WRITE_EXTERNAL_STORAGE",
+        "POST_NOTIFICATIONS"
       ]
     },
     "web": {
@@ -41,6 +42,15 @@
         {
           "savePhotosPermission": "Cho phép TinyShift lưu ảnh bảng công vào thư viện ảnh.",
           "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "largeIcon": "./assets/logo/icon.png",
+          "color": "#E57A63",
+          "defaultChannel": "daily-reminder",
+          "enableRemoteNotifications": false
         }
       ]
     ]
