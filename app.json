@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "TinyShift",
+    "slug": "tinyshift",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logo/icon.png",
+    "scheme": "tinyshift",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/logo/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFEFE2"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tinyshift.app",
+      "infoPlist": {
+        "NSPhotoLibraryAddUsageDescription": "TinyShift cần quyền lưu ảnh bảng tổng kết công vào Thư viện ảnh của bạn."
+      }
+    },
+    "android": {
+      "package": "com.tinyshift.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo/icon.png",
+        "backgroundColor": "#FFEFE2"
+      },
+      "permissions": [
+        "WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./public/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Cho phép TinyShift lưu ảnh bảng công vào thư viện ảnh.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
+    ]
+  }
+}
