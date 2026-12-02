@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import { Icon as Feather } from './Icon';
 import * as Haptics from 'expo-haptics';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -23,7 +23,7 @@ export function LoanSection({ summary, palette, onAddLoan, onEditLoan, onToggleS
           <View style={[styles.iconBadge, { backgroundColor: palette.coinSoft }]}>
             <Feather name="credit-card" size={16} color={palette.coin} />
           </View>
-          <View>
+          <View style={styles.iconBadgeWrap}>
             <Text style={[TYPE.heading, { color: palette.text }]}>Sổ Vay & Ứng Tiền</Text>
             <Text style={[TYPE.caption, { color: palette.textMuted }]}>
               Tự động cộng (+) hoặc trừ (-) vào tháng này
@@ -182,6 +182,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACE.sm,
     flex: 1,
+    minWidth: 0,
+  },
+  iconBadgeWrap: {
+    flex: 1,
+    minWidth: 0,
   },
   iconBadge: {
     width: 36,

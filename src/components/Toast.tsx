@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import { Icon as Feather } from './Icon';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { RADIUS, SPACE, TYPE, type Palette } from '../theme';
