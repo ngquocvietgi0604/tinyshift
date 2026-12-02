@@ -1,4 +1,4 @@
-import type { AppState, LoanEntry, QuickPreset, Settings, ShiftEntry, ThemeKey } from '../types';
+import type { AppState, LoanEntry, QuickPreset, ReminderSettings, Settings, ShiftEntry, ThemeKey } from '../types';
 import { clampMinutes } from '../utils/time';
 
 export const DEFAULT_PRESETS: QuickPreset[] = [
@@ -6,6 +6,14 @@ export const DEFAULT_PRESETS: QuickPreset[] = [
   { id: 'preset-afternoon', label: 'Ca chiều', startMinutes: 13 * 60 + 30, endMinutes: 17 * 60 + 30 },
   { id: 'preset-evening', label: 'Ca tối', startMinutes: 18 * 60, endMinutes: 22 * 60 },
 ];
+
+export const DEFAULT_REMINDER: ReminderSettings = {
+  enabled: false,
+  hour: 21,
+  minute: 0,
+  title: 'TinyShift 🌸',
+  message: 'Đến giờ chấm công hôm nay rồi, đừng quên ghi lại nha!',
+};
 
 export function initialState(): AppState {
   return {
@@ -18,6 +26,7 @@ export function initialState(): AppState {
       theme: 'peach',
       userName: '',
       quickPresets: DEFAULT_PRESETS,
+      reminder: { ...DEFAULT_REMINDER },
     },
   };
 }
@@ -93,6 +102,30 @@ export function sanitizeSavedState(raw: unknown): AppState {
       )
     : [];
 
+  const rawReminder =
+    rawSettings.reminder && typeof rawSettings.reminder === 'object'
+      ? (rawSettings.reminder as Record<string, unknown>)
+      : {};
+  const reminder: ReminderSettings = {
+    enabled: Boolean(rawReminder.enabled),
+    hour:
+      typeof rawReminder.hour === 'number' && Number.isFinite(rawReminder.hour)
+        ? Math.max(0, Math.min(23, Math.floor(rawReminder.hour)))
+        : DEFAULT_REMINDER.hour,
+    minute:
+      typeof rawReminder.minute === 'number' && Number.isFinite(rawReminder.minute)
+        ? Math.max(0, Math.min(59, Math.floor(rawReminder.minute)))
+        : DEFAULT_REMINDER.minute,
+    title:
+      typeof rawReminder.title === 'string' && rawReminder.title.trim()
+        ? rawReminder.title.trim().slice(0, 80)
+        : DEFAULT_REMINDER.title,
+    message:
+      typeof rawReminder.message === 'string' && rawReminder.message.trim()
+        ? rawReminder.message.trim().slice(0, 240)
+        : DEFAULT_REMINDER.message,
+  };
+
   return {
     version: 1,
     shifts,
@@ -106,6 +139,7 @@ export function sanitizeSavedState(raw: unknown): AppState {
       theme: isThemeKey(rawSettings.theme) ? rawSettings.theme : 'peach',
       userName: typeof rawSettings.userName === 'string' ? rawSettings.userName : '',
       quickPresets: quickPresets.length > 0 ? quickPresets : DEFAULT_PRESETS,
+      reminder,
     },
   };
 }

@@ -38,6 +38,19 @@ export type QuickPreset = {
   endMinutes: number;
 };
 
+export type ReminderSettings = {
+  /** Master ON/OFF toggle for daily push notifications (default: false). */
+  enabled: boolean;
+  /** Daily reminder hour (0..23). */
+  hour: number;
+  /** Daily reminder minute (0..59). */
+  minute: number;
+  /** Custom notification title. */
+  title: string;
+  /** Custom notification body text. */
+  message: string;
+};
+
 export type Settings = {
   /** Hourly rate in VND. 0 means hours-only mode (estimated wage hidden). */
   hourlyRate: number;
@@ -45,6 +58,8 @@ export type Settings = {
   /** Optional display name shown on exported Excel & summary image. */
   userName: string;
   quickPresets: QuickPreset[];
+  /** Daily push notification reminder settings. */
+  reminder: ReminderSettings;
 };
 
 export type AppState = {

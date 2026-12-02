@@ -5,6 +5,8 @@ export type IconName =
   | 'arrow-down-left'
   | 'arrow-right'
   | 'arrow-up-right'
+  | 'bell'
+  | 'bell-off'
   | 'check'
   | 'check-circle'
   | 'chevron-left'
@@ -19,6 +21,7 @@ export type IconName =
   | 'image'
   | 'plus'
   | 'plus-circle'
+  | 'send'
   | 'settings'
   | 'share'
   | 'share-2'
@@ -197,6 +200,27 @@ export function Icon({ name, size = 18, color = '#2D262B' }: Props) {
           <Polyline points="14 2 14 8 20 8" {...common} />
           <Line x1="16" y1="13" x2="8" y2="13" {...common} />
           <Line x1="16" y1="17" x2="8" y2="17" {...common} />
+        </>
+      )}
+      {name === 'bell' && (
+        <>
+          <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" {...common} />
+          <Path d="M13.73 21a2 2 0 0 1-3.46 0" {...common} />
+        </>
+      )}
+      {name === 'bell-off' && (
+        <>
+          <Path d="M13.73 21a2 2 0 0 1-3.46 0" {...common} />
+          <Path d="M18.63 13A17.89 17.89 0 0 1 18 8" {...common} />
+          <Path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14" {...common} />
+          <Path d="M18 8a6 6 0 0 0-9.33-5" {...common} />
+          <Line x1="1" y1="1" x2="23" y2="23" {...common} />
+        </>
+      )}
+      {name === 'send' && (
+        <>
+          <Line x1="22" y1="2" x2="11" y2="13" {...common} />
+          <Path d="M22 2l-7 20-4-9-9-4 20-7z" {...common} />
         </>
       )}
       {name === 'grid' && (

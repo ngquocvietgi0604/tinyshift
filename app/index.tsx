@@ -122,7 +122,7 @@ export default function HomeScreen() {
                     opacity: pressed ? 0.75 : 1,
                   },
                 ]}
-                accessibilityLabel="Cài đặt màu sắc"
+                accessibilityLabel="Cài đặt"
               >
                 <Feather name="settings" size={18} color={palette.text} />
               </Pressable>
@@ -237,9 +237,12 @@ export default function HomeScreen() {
       <SettingsSheet
         visible={settingsOpen}
         currentTheme={state.settings.theme}
+        reminder={state.settings.reminder}
         palette={palette}
         onClose={() => setSettingsOpen(false)}
         onSelectTheme={(theme) => updateSettings({ theme })}
+        onUpdateReminder={(reminder) => updateSettings({ reminder })}
+        onNotify={notify}
       />
 
       <Toast message={toast} palette={palette} />
