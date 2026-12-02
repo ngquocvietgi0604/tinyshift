@@ -157,6 +157,7 @@ jobs:
             sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
             echo "reactNativeArchitectures=arm64-v8a" >> android/gradle.properties
           fi
+          printf '\nandroid {\n  packaging {\n    jniLibs {\n      useLegacyPackaging = true\n    }\n  }\n}\n' >> android/app/build.gradle
           tail -n 15 android/gradle.properties
 
       - name: Build Release APK
