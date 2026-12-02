@@ -203,7 +203,6 @@ export default function HomeScreen() {
         visible={selectedDate !== null}
         dateKey={selectedDate}
         shifts={selectedDayStats?.shifts ?? []}
-        loans={selectedDayStats?.loans ?? []}
         presets={state.settings.quickPresets}
         palette={palette}
         onClose={() => setSelectedDate(null)}
@@ -218,10 +217,6 @@ export default function HomeScreen() {
         onDeleteShift={(id) => {
           deleteShift(id);
           notify('Đã xoá đợt làm');
-        }}
-        onQuickAddLoanForDate={(dk) => {
-          setSelectedDate(null);
-          setTimeout(() => openAddLoan(dk), 180);
         }}
       />
 

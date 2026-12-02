@@ -13,12 +13,11 @@ import {
   View,
 } from 'react-native';
 import { RADIUS, SPACE, TYPE, type Palette } from '../theme';
-import type { LoanEntry, QuickPreset, ShiftEntry } from '../types';
+import type { QuickPreset, ShiftEntry } from '../types';
 import {
   formatDateVi,
   formatDurationCompact,
   formatDurationLong,
-  formatSignedVnd,
   formatTime,
   isOvernightShift,
   shiftDurationMinutes,
@@ -30,28 +29,24 @@ type Props = {
   visible: boolean;
   dateKey: string | null;
   shifts: ShiftEntry[];
-  loans: LoanEntry[];
   presets: QuickPreset[];
   palette: Palette;
   onClose: () => void;
   onAddShift: (input: { date: string; startMinutes: number; endMinutes: number; note: string }) => void;
   onUpdateShift: (shift: ShiftEntry) => void;
   onDeleteShift: (id: string) => void;
-  onQuickAddLoanForDate: (dateKey: string) => void;
 };
 
 export function DayShiftsSheet({
   visible,
   dateKey,
   shifts,
-  loans,
   presets,
   palette,
   onClose,
   onAddShift,
   onUpdateShift,
   onDeleteShift,
-  onQuickAddLoanForDate,
 }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -353,38 +348,6 @@ export function DayShiftsSheet({
                 </Text>
               </Pressable>
             )}
-
-            {/* Quick loan link for this day */}
-            <View style={[styles.loanFooter, { backgroundColor: palette.bg, borderColor: palette.border }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[TYPE.captionStrong, { color: palette.text }]}>
-                  Vay / Ứng ngày {formatDateVi(dateKey)}
-                </Text>
-                {loans.length === 0 ? (
-                  <Text style={[TYPE.caption, { color: palette.textMuted }]}>Chưa có giao dịch nào</Text>
-                ) : (
-                  loans.map((l) => (
-                    <Text
-                      key={l.id}
-                      style={[
-                        TYPE.caption,
-                        { color: l.direction === 'borrow' ? palette.borrow : palette.lend },
-                      ]}
-                    >
-                      {formatSignedVnd(l.direction === 'borrow' ? -l.amount : l.amount)}
-                      {l.note ? ` · ${l.note}` : ''}
-                    </Text>
-                  ))
-                )}
-              </View>
-              <Pressable
-                onPress={() => onQuickAddLoanForDate(dateKey)}
-                style={[styles.miniLoanBtn, { backgroundColor: palette.coinSoft }]}
-              >
-                <Feather name="plus" size={14} color={palette.coin} />
-                <Text style={[TYPE.captionStrong, { color: palette.coin }]}>Vay/Ứng</Text>
-              </Pressable>
-            </View>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -508,21 +471,5 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-  },
-  loanFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: SPACE.md,
-  },
-  miniLoanBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
   },
 });
