@@ -61,7 +61,7 @@ export default async function handler(req, res) {
 
     const safeHour = Math.max(0, Math.min(23, Number.isFinite(Number(hour)) ? Math.floor(Number(hour)) : 21));
     const safeMinute = Math.max(0, Math.min(59, Number.isFinite(Number(minute)) ? Math.floor(Number(minute)) : 0));
-    const safeTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : 'TinyShift';
+    const safeTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : 'Nhắc chấm công 🌸';
     const safeMessage =
       typeof message === 'string' && message.trim()
         ? message.trim().slice(0, 240)

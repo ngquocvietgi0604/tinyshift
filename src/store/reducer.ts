@@ -11,7 +11,7 @@ export const DEFAULT_REMINDER: ReminderSettings = {
   enabled: false,
   hour: 21,
   minute: 0,
-  title: 'TinyShift 🌸',
+  title: 'Nhắc chấm công 🌸',
   message: 'Đến giờ chấm công hôm nay rồi, đừng quên ghi lại nha!',
 };
 

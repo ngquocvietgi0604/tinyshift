@@ -16,7 +16,6 @@ import { RADIUS, SPACE, THEMES, TYPE, type Palette } from '../theme';
 import type { ReminderSettings, ThemeKey } from '../types';
 import {
   getPushSupportState,
-  sendTestPush,
   syncReminderPush,
   type PushSupportState,
 } from '../utils/notifications';
@@ -34,11 +33,8 @@ const QUICK_TIMES = [
   { label: '22:00', hour: 22, minute: 0 },
 ];
 
-const QUICK_MESSAGES = [
-  'Đến giờ chấm công hôm nay rồi, đừng quên ghi lại nha! 🌸',
-  'Nhớ ghi đủ ca sáng / chiều / tối hôm nay nha ✨',
-  'Tới giờ làm rồi, cố lên nào! 💪',
-];
+const DEFAULT_TITLE = 'Nhắc chấm công 🌸';
+const DEFAULT_MESSAGE = 'Đến giờ chấm công hôm nay rồi, đừng quên ghi lại nha!';
 
 type Props = {
   visible: boolean;
@@ -65,7 +61,7 @@ export function SettingsSheet({
   const [minuteText, setMinuteText] = useState(pad2(reminder.minute));
   const [title, setTitle] = useState(reminder.title);
   const [message, setMessage] = useState(reminder.message);
-  const [busy, setBusy] = useState<'toggle' | 'save' | 'test' | null>(null);
+  const [busy, setBusy] = useState<'toggle' | 'save' | null>(null);
   const [supportInfo, setSupportInfo] = useState<{ state: PushSupportState; detail?: string } | null>(null);
 
   useEffect(() => {
@@ -86,15 +82,15 @@ export function SettingsSheet({
     enabled,
     hour: parsedHour,
     minute: parsedMinute,
-    title: title.trim() || 'TinyShift 🌸',
-    message: message.trim() || 'Đến giờ chấm công hôm nay rồi, đừng quên ghi lại nha!',
+    title: title.trim() || DEFAULT_TITLE,
+    message: message.trim() || DEFAULT_MESSAGE,
   });
 
   const isDirty =
     parsedHour !== reminder.hour ||
     parsedMinute !== reminder.minute ||
-    (title.trim() || 'TinyShift 🌸') !== reminder.title ||
-    (message.trim() || 'Đến giờ chấm công hôm nay rồi, đừng quên ghi lại nha!') !== reminder.message;
+    (title.trim() || DEFAULT_TITLE) !== reminder.title ||
+    (message.trim() || DEFAULT_MESSAGE) !== reminder.message;
 
   const stepHour = (delta: number) => {
     Haptics.selectionAsync().catch(() => {});
@@ -158,22 +154,6 @@ export function SettingsSheet({
       } else {
         onNotify(result.message);
       }
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleSendTest = async () => {
-    if (busy) return;
-    Haptics.selectionAsync().catch(() => {});
-    const draft = buildDraft(reminder.enabled);
-    setBusy('test');
-    try {
-      const result = await sendTestPush(draft);
-      if (result.supportState && !result.ok) {
-        setSupportInfo({ state: result.supportState, detail: result.message });
-      }
-      onNotify(result.message);
     } finally {
       setBusy(null);
     }
@@ -386,7 +366,7 @@ export function SettingsSheet({
                 <TextInput
                   value={title}
                   onChangeText={setTitle}
-                  placeholder="TinyShift 🌸"
+                  placeholder={DEFAULT_TITLE}
                   placeholderTextColor={palette.textMuted}
                   maxLength={80}
                   style={[
@@ -415,79 +395,32 @@ export function SettingsSheet({
                     { backgroundColor: palette.surface, borderColor: palette.border, color: palette.text },
                   ]}
                 />
-
-                <View style={styles.suggestList}>
-                  {QUICK_MESSAGES.map((tpl) => (
-                    <Pressable
-                      key={tpl}
-                      onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
-                        setMessage(tpl);
-                      }}
-                      style={[
-                        styles.suggestChip,
-                        { backgroundColor: palette.surface, borderColor: palette.border },
-                      ]}
-                    >
-                      <Text style={[TYPE.tiny, { color: palette.textMuted }]} numberOfLines={1}>
-                        {tpl}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
               </View>
 
-              {/* Save + Test buttons */}
-              <View style={styles.actionRow}>
-                {isDirty && (
-                  <Pressable
-                    onPress={handleSaveChanges}
-                    disabled={busy !== null}
-                    style={({ pressed }) => [
-                      styles.primaryBtn,
-                      {
-                        backgroundColor: palette.primary,
-                        opacity: pressed || busy === 'save' ? 0.78 : 1,
-                      },
-                    ]}
-                  >
-                    {busy === 'save' ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <>
-                        <Feather name="check" size={15} color="#FFFFFF" />
-                        <Text style={[TYPE.captionStrong, { color: '#FFFFFF' }]}>
-                          {reminder.enabled ? 'Cập nhật lịch' : 'Lưu nội dung'}
-                        </Text>
-                      </>
-                    )}
-                  </Pressable>
-                )}
-
+              {isDirty && (
                 <Pressable
-                  onPress={handleSendTest}
+                  onPress={handleSaveChanges}
                   disabled={busy !== null}
                   style={({ pressed }) => [
-                    styles.testBtn,
+                    styles.primaryBtn,
                     {
-                      backgroundColor: palette.surface,
-                      borderColor: palette.borderStrong,
-                      opacity: pressed || busy === 'test' ? 0.75 : 1,
+                      backgroundColor: palette.primary,
+                      opacity: pressed || busy === 'save' ? 0.78 : 1,
                     },
                   ]}
                 >
-                  {busy === 'test' ? (
-                    <ActivityIndicator size="small" color={palette.primaryStrong} />
+                  {busy === 'save' ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <>
-                      <Feather name="send" size={14} color={palette.primaryStrong} />
-                      <Text style={[TYPE.captionStrong, { color: palette.primaryStrong }]}>
-                        Gửi thử ngay
+                      <Feather name="check" size={15} color="#FFFFFF" />
+                      <Text style={[TYPE.captionStrong, { color: '#FFFFFF' }]}>
+                        {reminder.enabled ? 'Cập nhật lịch' : 'Lưu nội dung'}
                       </Text>
                     </>
                   )}
                 </Pressable>
-              </View>
+              )}
             </View>
 
             {/* Section 2: Pastel Theme Picker */}
@@ -661,23 +594,7 @@ const styles = StyleSheet.create({
     minHeight: 68,
     textAlignVertical: 'top',
   },
-  suggestList: {
-    gap: 5,
-    marginTop: 2,
-  },
-  suggestChip: {
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-  },
   primaryBtn: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -685,17 +602,6 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
-  },
-  testBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    paddingHorizontal: SPACE.md,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.2,
   },
   themeSection: {
     gap: SPACE.sm,

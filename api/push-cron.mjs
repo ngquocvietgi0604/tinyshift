@@ -97,7 +97,7 @@ export default async function handler(req, res) {
         await sendWebPush(
           record.subscription,
           {
-            title: record.title || 'TinyShift',
+            title: record.title || 'Nhắc chấm công 🌸',
             body: record.message || 'Đừng quên ghi giờ làm hôm nay nha 🌸',
             url: '/',
           },
