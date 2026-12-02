@@ -149,6 +149,7 @@ jobs:
           sed -i '/^android\.enablePngCrunchInReleaseBuilds=/d' android/gradle.properties
           sed -i '/^org\.gradle\.parallel=/d' android/gradle.properties
           {
+            echo ""
             echo "android.enableProguardInReleaseBuilds=true"
             echo "android.enableMinifyInReleaseBuilds=true"
             echo "android.enableShrinkResourcesInReleaseBuilds=true"
