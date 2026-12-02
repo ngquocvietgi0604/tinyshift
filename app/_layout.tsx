@@ -3,7 +3,6 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TinyShiftProvider, useTinyShift } from '../src/store/store';
 import { FONT } from '../src/theme';
@@ -20,13 +19,11 @@ const FONT_FILES = {
 
 export default function RootLayout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <TinyShiftProvider>
-          <AppShell />
-        </TinyShiftProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <SafeAreaProvider>
+      <TinyShiftProvider>
+        <AppShell />
+      </TinyShiftProvider>
+    </SafeAreaProvider>
   );
 }
 

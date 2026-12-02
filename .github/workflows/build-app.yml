@@ -6,12 +6,20 @@ on:
       platform:
         description: 'Chọn nền tảng muốn build'
         required: true
-        default: 'ios'
+        default: 'android'
         type: choice
         options:
-          - ios
           - android
+          - ios
           - both
+      android_abi:
+        description: 'Kiến trúc chip Android (arm64-v8a nhẹ nhất ~12-16MB, chạy 99% máy)'
+        required: true
+        default: 'arm64-v8a'
+        type: choice
+        options:
+          - arm64-v8a
+          - universal
 
 jobs:
   build-ios-ipa:
@@ -94,7 +102,7 @@ jobs:
           retention-days: 30
 
   build-android-apk:
-    name: Build Android (.apk - Free Standalone)
+    name: Build Android (.apk - Optimized Release)
     if: ${{ inputs.platform == 'android' || inputs.platform == 'both' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -115,6 +123,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: |
+            gradle-android-
+
       - name: Install npm dependencies
         run: npm install
 
@@ -123,13 +141,35 @@ jobs:
           EXPO_NO_TELEMETRY: '1'
         run: npx expo prebuild --platform android --clean --non-interactive
 
+      - name: Optimize Gradle properties for small & fast APK
+        run: |
+          sed -i '/^android\.enableMinifyInReleaseBuilds=/d' android/gradle.properties
+          sed -i '/^android\.enableShrinkResourcesInReleaseBuilds=/d' android/gradle.properties
+          sed -i '/^android\.enablePngCrunchInReleaseBuilds=/d' android/gradle.properties
+          sed -i '/^org\.gradle\.parallel=/d' android/gradle.properties
+          {
+            echo "android.enableMinifyInReleaseBuilds=true"
+            echo "android.enableShrinkResourcesInReleaseBuilds=true"
+            echo "android.enablePngCrunchInReleaseBuilds=true"
+            echo "org.gradle.parallel=true"
+          } >> android/gradle.properties
+          if [ "${{ inputs.android_abi }}" = "arm64-v8a" ]; then
+            sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
+            echo "reactNativeArchitectures=arm64-v8a" >> android/gradle.properties
+          fi
+          tail -n 15 android/gradle.properties
+
       - name: Build Release APK
         working-directory: android
         env:
           GRADLE_OPTS: '-Xmx4g -XX:MaxMetaspaceSize=1g'
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          if [ "${{ inputs.android_abi }}" = "arm64-v8a" ]; then
+            ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          else
+            ./gradlew assembleRelease --no-daemon
+          fi
 
       - name: Rename TinyShift.apk
         run: |
