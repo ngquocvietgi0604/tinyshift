@@ -16,6 +16,7 @@ import { RADIUS, SPACE, THEMES, TYPE, type Palette } from '../theme';
 import type { ReminderSettings, ThemeKey } from '../types';
 import {
   getPushSupportState,
+  sendTestPush,
   syncReminderPush,
   type PushSupportState,
 } from '../utils/notifications';
@@ -62,15 +63,25 @@ export function SettingsSheet({
   const [minute, setMinute] = useState(reminder.minute);
   const [title, setTitle] = useState(reminder.title);
   const [message, setMessage] = useState(reminder.message);
-  const [busy, setBusy] = useState<'toggle' | 'save' | null>(null);
+  const [busy, setBusy] = useState<'toggle' | 'save' | 'test' | null>(null);
   const [supportInfo, setSupportInfo] = useState<{ state: PushSupportState; detail?: string } | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     if (!feedback) return;
-    const t = setTimeout(() => setFeedback(null), 3200);
+    const t = setTimeout(() => setFeedback(null), 3500);
     return () => clearTimeout(t);
   }, [feedback]);
+
+  useEffect(() => {
+    if (!visible) {
+      setFeedback(null);
+      return;
+    }
+    getPushSupportState()
+      .then((info) => setSupportInfo(info))
+      .catch(() => setSupportInfo(null));
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -78,10 +89,6 @@ export function SettingsSheet({
     setMinute(reminder.minute);
     setTitle(reminder.title);
     setMessage(reminder.message);
-    setFeedback(null);
-    getPushSupportState()
-      .then((info) => setSupportInfo(info))
-      .catch(() => setSupportInfo(null));
   }, [visible, reminder.hour, reminder.minute, reminder.title, reminder.message]);
 
   const buildDraft = (enabled: boolean): ReminderSettings => ({
@@ -152,6 +159,23 @@ export function SettingsSheet({
         setFeedback({ ok: false, text: result.message });
         onNotify(result.message);
       }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSendTest = async () => {
+    if (busy) return;
+    Haptics.selectionAsync().catch(() => {});
+    const draft = buildDraft(reminder.enabled);
+    setBusy('test');
+    try {
+      const result = await sendTestPush(draft);
+      if (result.supportState && !result.ok) {
+        setSupportInfo({ state: result.supportState, detail: result.message });
+      }
+      setFeedback({ ok: result.ok, text: result.message });
+      onNotify(result.message);
     } finally {
       setBusy(null);
     }
@@ -375,30 +399,56 @@ export function SettingsSheet({
                 </View>
               )}
 
-              {isDirty && (
+              <View style={styles.actionRow}>
+                {isDirty && (
+                  <Pressable
+                    onPress={handleSaveChanges}
+                    disabled={busy !== null}
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      {
+                        backgroundColor: palette.primary,
+                        opacity: pressed || busy === 'save' ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    {busy === 'save' ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Feather name="check" size={15} color="#FFFFFF" />
+                        <Text style={[TYPE.captionStrong, { color: '#FFFFFF' }]}>
+                          {reminder.enabled ? 'Cập nhật lịch' : 'Lưu nội dung'}
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                )}
+
                 <Pressable
-                  onPress={handleSaveChanges}
+                  onPress={handleSendTest}
                   disabled={busy !== null}
                   style={({ pressed }) => [
-                    styles.primaryBtn,
+                    styles.testBtn,
                     {
-                      backgroundColor: palette.primary,
-                      opacity: pressed || busy === 'save' ? 0.78 : 1,
+                      backgroundColor: palette.surface,
+                      borderColor: palette.borderStrong,
+                      opacity: pressed || busy === 'test' ? 0.75 : 1,
                     },
                   ]}
                 >
-                  {busy === 'save' ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  {busy === 'test' ? (
+                    <ActivityIndicator size="small" color={palette.primaryStrong} />
                   ) : (
                     <>
-                      <Feather name="check" size={15} color="#FFFFFF" />
-                      <Text style={[TYPE.captionStrong, { color: '#FFFFFF' }]}>
-                        {reminder.enabled ? 'Cập nhật lịch' : 'Lưu nội dung'}
+                      <Feather name="send" size={14} color={palette.primaryStrong} />
+                      <Text style={[TYPE.captionStrong, { color: palette.primaryStrong }]}>
+                        Gửi thử
                       </Text>
                     </>
                   )}
                 </Pressable>
-              )}
+              </View>
             </View>
 
             {/* Section 2: Pastel Theme Picker */}
@@ -554,7 +604,13 @@ const styles = StyleSheet.create({
     minHeight: 68,
     textAlignVertical: 'top',
   },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
   primaryBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -562,6 +618,17 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
+  },
+  testBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    paddingHorizontal: SPACE.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.2,
   },
   themeSection: {
     gap: SPACE.sm,
