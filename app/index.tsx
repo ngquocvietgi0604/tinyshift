@@ -26,6 +26,7 @@ export default function HomeScreen() {
     addLoan,
     toggleLoanSettled,
     deleteLoan,
+    toggleMonthPaid,
     updateSettings,
   } = useTinyShift();
 
@@ -62,6 +63,7 @@ export default function HomeScreen() {
   );
 
   const isViewingCurrentMonth = viewYear === currentYear && viewMonth === currentMonth;
+  const isMonthPaid = state.paidMonths.includes(summary.monthPrefix);
 
   const moveMonth = (delta: number) => {
     Haptics.selectionAsync().catch(() => {});
@@ -165,7 +167,19 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-          <MonthSummaryCard summary={summary} palette={palette} />
+          <MonthSummaryCard
+            summary={summary}
+            isPaid={isMonthPaid}
+            palette={palette}
+            onTogglePaid={() => {
+              toggleMonthPaid(summary.monthPrefix);
+              notify(
+                isMonthPaid
+                  ? `Đã bỏ dấu nhận lương tháng ${pad2(viewMonth)}/${viewYear}`
+                  : `Đã nhận lương tháng ${pad2(viewMonth)}/${viewYear} 🎉`,
+              );
+            }}
+          />
 
           <CuteCalendar
             year={viewYear}

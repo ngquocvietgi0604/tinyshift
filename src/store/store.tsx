@@ -22,6 +22,7 @@ type TinyShiftContextValue = {
   updateLoan: (loan: LoanEntry) => void;
   toggleLoanSettled: (id: string) => void;
   deleteLoan: (id: string) => void;
+  toggleMonthPaid: (monthKey: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   addPreset: (input: Omit<QuickPreset, 'id'>) => void;
   deletePreset: (id: string) => void;
@@ -112,6 +113,10 @@ export function TinyShiftProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'deleteLoan', id });
   }, []);
 
+  const toggleMonthPaid = useCallback((monthKey: string) => {
+    dispatch({ type: 'toggleMonthPaid', monthKey });
+  }, []);
+
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     dispatch({ type: 'updateSettings', patch });
   }, []);
@@ -149,6 +154,7 @@ export function TinyShiftProvider({ children }: { children: React.ReactNode }) {
       updateLoan,
       toggleLoanSettled,
       deleteLoan,
+      toggleMonthPaid,
       updateSettings,
       addPreset,
       deletePreset,
@@ -166,6 +172,7 @@ export function TinyShiftProvider({ children }: { children: React.ReactNode }) {
       updateLoan,
       toggleLoanSettled,
       deleteLoan,
+      toggleMonthPaid,
       updateSettings,
       addPreset,
       deletePreset,

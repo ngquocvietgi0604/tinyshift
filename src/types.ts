@@ -51,5 +51,7 @@ export type AppState = {
   version: 1;
   shifts: ShiftEntry[];
   loans: LoanEntry[];
+  /** Month keys (YYYY-MM) marked as salary received. */
+  paidMonths: string[];
   settings: Settings;
 };

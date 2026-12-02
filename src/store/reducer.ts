@@ -12,6 +12,7 @@ export function initialState(): AppState {
     version: 1,
     shifts: [],
     loans: [],
+    paidMonths: [],
     settings: {
       hourlyRate: 0,
       theme: 'peach',
@@ -30,6 +31,7 @@ export type AppAction =
   | { type: 'updateLoan'; loan: LoanEntry }
   | { type: 'toggleLoanSettled'; id: string }
   | { type: 'deleteLoan'; id: string }
+  | { type: 'toggleMonthPaid'; monthKey: string }
   | { type: 'updateSettings'; patch: Partial<Settings> }
   | { type: 'addPreset'; preset: QuickPreset }
   | { type: 'deletePreset'; id: string }
@@ -83,10 +85,19 @@ export function sanitizeSavedState(raw: unknown): AppState {
         }))
     : DEFAULT_PRESETS;
 
+  const paidMonths: string[] = Array.isArray(obj.paidMonths)
+    ? Array.from(
+        new Set(
+          obj.paidMonths.filter((m): m is string => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m)),
+        ),
+      )
+    : [];
+
   return {
     version: 1,
     shifts,
     loans,
+    paidMonths,
     settings: {
       hourlyRate:
         typeof rawSettings.hourlyRate === 'number' && Number.isFinite(rawSettings.hourlyRate)
@@ -133,6 +144,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
     case 'deleteLoan':
       return { ...state, loans: state.loans.filter((l) => l.id !== action.id) };
+
+    case 'toggleMonthPaid': {
+      const exists = state.paidMonths.includes(action.monthKey);
+      return {
+        ...state,
+        paidMonths: exists
+          ? state.paidMonths.filter((m) => m !== action.monthKey)
+          : [...state.paidMonths, action.monthKey],
+      };
+    }
 
     case 'updateSettings':
       return {
