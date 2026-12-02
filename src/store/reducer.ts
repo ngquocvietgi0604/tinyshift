@@ -36,7 +36,7 @@ export type AppAction =
   | { type: 'resetAll' };
 
 function isThemeKey(v: unknown): v is ThemeKey {
-  return v === 'peach' || v === 'mint' || v === 'lavender';
+  return v === 'peach' || v === 'mint' || v === 'lavender' || v === 'butter' || v === 'sky';
 }
 
 export function sanitizeSavedState(raw: unknown): AppState {

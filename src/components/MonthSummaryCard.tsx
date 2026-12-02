@@ -3,17 +3,16 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RADIUS, SPACE, TYPE, type Palette } from '../theme';
 import type { MonthSummary } from '../utils/summary';
-import { formatDecimalHours, formatDurationLong, formatSignedVnd, formatVnd } from '../utils/time';
+import { formatDecimalHours, formatDurationLong, formatSignedVnd } from '../utils/time';
 import { Mascot } from './Mascot';
 
 type Props = {
   summary: MonthSummary;
   palette: Palette;
-  onPressSettings: () => void;
+  onPressLoan: () => void;
 };
 
-export function MonthSummaryCard({ summary, palette, onPressSettings }: Props) {
-  const hasWage = summary.hourlyRate > 0;
+export function MonthSummaryCard({ summary, palette, onPressLoan }: Props) {
   const moodText =
     summary.totalMinutes === 0
       ? 'Chạm vào ngày bất kỳ để ghi giờ làm nha!'
@@ -50,53 +49,27 @@ export function MonthSummaryCard({ summary, palette, onPressSettings }: Props) {
 
       <View style={[styles.divider, { backgroundColor: palette.border }]} />
 
-      {hasWage ? (
-        <View style={styles.statsGrid}>
-          <View style={[styles.statBox, { backgroundColor: palette.surfaceSoft }]}>
-            <Text style={[TYPE.caption, { color: palette.textMuted }]}>Tiền công</Text>
-            <Text style={[TYPE.bodyStrong, { color: palette.text }]} numberOfLines={1}>
-              {formatVnd(summary.estimatedPay)}
-            </Text>
-          </View>
-
-          <View style={[styles.statBox, { backgroundColor: netBg }]}>
-            <Text style={[TYPE.caption, { color: palette.textMuted }]}>Vay / Ứng</Text>
-            <Text style={[TYPE.bodyStrong, { color: netColor }]} numberOfLines={1}>
-              {formatSignedVnd(summary.netLoan)}
-            </Text>
-          </View>
-
-          <View style={[styles.statBox, styles.takeHomeBox, { backgroundColor: palette.primary }]}>
-            <Text style={[TYPE.caption, { color: palette.onPrimary, opacity: 0.9 }]}>Thực nhận</Text>
-            <Text style={[TYPE.bodyStrong, { color: palette.onPrimary }]} numberOfLines={1}>
-              {formatVnd(Math.max(0, summary.takeHome))}
-            </Text>
-          </View>
+      <Pressable
+        onPress={onPressLoan}
+        style={({ pressed }) => [
+          styles.loanRow,
+          { backgroundColor: netBg, opacity: pressed ? 0.78 : 1 },
+        ]}
+      >
+        <View style={styles.loanLeft}>
+          <Feather
+            name={summary.netLoan >= 0 ? 'trending-up' : 'trending-down'}
+            size={15}
+            color={netColor}
+          />
+          <Text style={[TYPE.caption, { color: palette.textMuted }]}>Vay / Ứng tháng này:</Text>
+          <Text style={[TYPE.captionStrong, { color: netColor }]}>{formatSignedVnd(summary.netLoan)}</Text>
         </View>
-      ) : (
-        <View style={styles.hoursOnlyRow}>
-          <View style={[styles.loanMini, { backgroundColor: netBg }]}>
-            <Feather
-              name={summary.netLoan >= 0 ? 'trending-up' : 'trending-down'}
-              size={15}
-              color={netColor}
-            />
-            <Text style={[TYPE.caption, { color: palette.textMuted }]}>Vay/Ứng:</Text>
-            <Text style={[TYPE.captionStrong, { color: netColor }]}>{formatSignedVnd(summary.netLoan)}</Text>
-          </View>
-
-          <Pressable
-            onPress={onPressSettings}
-            style={({ pressed }) => [
-              styles.rateHint,
-              { backgroundColor: palette.surfaceSoft, opacity: pressed ? 0.7 : 1 },
-            ]}
-          >
-            <Feather name="sliders" size={13} color={palette.primaryStrong} />
-            <Text style={[TYPE.captionStrong, { color: palette.primaryStrong }]}>Cài lương/giờ</Text>
-          </Pressable>
+        <View style={[styles.plusPill, { backgroundColor: palette.surface }]}>
+          <Feather name="plus" size={13} color={palette.primaryStrong} />
+          <Text style={[TYPE.tiny, { color: palette.primaryStrong }]}>Ghi vay</Text>
         </View>
-      )}
+      </Pressable>
     </View>
   );
 }
@@ -136,41 +109,28 @@ const styles = StyleSheet.create({
     height: 1,
     marginVertical: SPACE.md,
   },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: SPACE.sm,
-  },
-  statBox: {
-    flex: 1,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 9,
-    gap: 2,
-  },
-  takeHomeBox: {
-    flex: 1.15,
-  },
-  hoursOnlyRow: {
+  loanRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACE.sm,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
   },
-  loanMini: {
-    flex: 1,
+  loanLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 8,
-    borderRadius: RADIUS.md,
+    flex: 1,
+    flexWrap: 'wrap',
   },
-  rateHint: {
+  plusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 8,
-    borderRadius: RADIUS.md,
+    gap: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
   },
 });

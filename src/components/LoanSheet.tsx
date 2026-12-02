@@ -32,10 +32,13 @@ type Props = {
   visible: boolean;
   initialDate: string;
   editingLoan: LoanEntry | null;
+  monthLoans: LoanEntry[];
   palette: Palette;
   onClose: () => void;
   onSaveNew: (input: { date: string; direction: LoanDirection; amount: number; note: string }) => void;
   onSaveEdit: (loan: LoanEntry) => void;
+  onToggleSettled: (id: string) => void;
+  onSelectEditLoan: (loan: LoanEntry) => void;
   onDelete: (id: string) => void;
 };
 
@@ -43,10 +46,13 @@ export function LoanSheet({
   visible,
   initialDate,
   editingLoan,
+  monthLoans,
   palette,
   onClose,
   onSaveNew,
   onSaveEdit,
+  onToggleSettled,
+  onSelectEditLoan,
   onDelete,
 }: Props) {
   const [direction, setDirection] = useState<LoanDirection>('borrow');
@@ -354,6 +360,67 @@ export function LoanSheet({
                 </Text>
               </Pressable>
             </View>
+
+            {!editingLoan && monthLoans.length > 0 && (
+              <View style={[styles.historyBlock, { borderTopColor: palette.border }]}>
+                <Text style={[TYPE.captionStrong, { color: palette.textMuted }]}>
+                  Đã ghi trong tháng ({monthLoans.length})
+                </Text>
+                {monthLoans.map((item) => {
+                  const isBorrow = item.direction === 'borrow';
+                  const accent = isBorrow ? palette.borrow : palette.lend;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => onSelectEditLoan(item)}
+                      style={[
+                        styles.historyRow,
+                        {
+                          backgroundColor: palette.bg,
+                          borderColor: palette.border,
+                          opacity: item.settled ? 0.55 : 1,
+                        },
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[TYPE.bodyStrong, { color: palette.text }]} numberOfLines={1}>
+                          {item.note || (isBorrow ? 'Tôi vay / Ứng' : 'Quản lý vay')}
+                        </Text>
+                        <Text style={[TYPE.caption, { color: palette.textMuted }]}>
+                          {formatDateVi(item.date)}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          TYPE.bodyStrong,
+                          {
+                            color: accent,
+                            textDecorationLine: item.settled ? 'line-through' : 'none',
+                          },
+                        ]}
+                      >
+                        {isBorrow ? '-' : '+'}
+                        {formatVnd(item.amount)}
+                      </Text>
+                      <Pressable
+                        onPress={() => onToggleSettled(item.id)}
+                        hitSlop={6}
+                        style={[
+                          styles.settledMini,
+                          { backgroundColor: item.settled ? palette.lendSoft : palette.surface },
+                        ]}
+                      >
+                        <Feather
+                          name={item.settled ? 'check-circle' : 'circle'}
+                          size={14}
+                          color={item.settled ? palette.lend : palette.textMuted}
+                        />
+                      </Pressable>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -480,5 +547,27 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
     paddingVertical: 13,
     borderRadius: RADIUS.md,
+  },
+  historyBlock: {
+    marginTop: SPACE.sm,
+    paddingTop: SPACE.md,
+    borderTopWidth: 1,
+    gap: SPACE.sm,
+  },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 9,
+  },
+  settledMini: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

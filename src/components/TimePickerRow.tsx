@@ -1,8 +1,16 @@
-import { Icon as Feather } from './Icon';
 import * as Haptics from 'expo-haptics';
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RADIUS, SPACE, TYPE, type Palette } from '../theme';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { FONT, RADIUS, SPACE, TYPE, type Palette } from '../theme';
 import {
   formatDurationLong,
   formatTime,
@@ -12,9 +20,14 @@ import {
   shiftDurationMinutes,
   splitMinutes,
 } from '../utils/time';
+import { Icon as Feather } from './Icon';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const QUICK_MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] as const;
+const MINUTES = Array.from({ length: 60 }, (_, i) => i);
+const ITEM_HEIGHT = 42;
+const VISIBLE_ITEMS = 5;
+const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE_ITEMS;
+const SIDE_PAD = ITEM_HEIGHT * 2;
 
 type Props = {
   startMinutes: number;
@@ -40,17 +53,15 @@ export function TimePickerRow({
   const duration = shiftDurationMinutes(startMinutes, endMinutes);
   const overnight = isOvernightShift(startMinutes, endMinutes);
 
-  const stepMinute = (delta: number) => {
-    Haptics.selectionAsync().catch(() => {});
-    setCurrentVal(currentVal + delta);
-  };
-
   return (
     <View style={styles.wrap}>
       {/* Start -> End toggle cards */}
       <View style={styles.pairRow}>
         <Pressable
-          onPress={() => setActive('start')}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            setActive('start');
+          }}
           style={[
             styles.timeCard,
             {
@@ -73,7 +84,10 @@ export function TimePickerRow({
         <Feather name="arrow-right" size={18} color={palette.textMuted} />
 
         <Pressable
-          onPress={() => setActive('end')}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            setActive('end');
+          }}
           style={[
             styles.timeCard,
             {
@@ -94,7 +108,7 @@ export function TimePickerRow({
         </Pressable>
       </View>
 
-      {/* Duration preview pill */}
+      {/* Live duration pill */}
       <View style={[styles.durationBar, { backgroundColor: palette.surfaceSoft }]}>
         <Feather name="clock" size={14} color={palette.primaryStrong} />
         <Text style={[TYPE.captionStrong, { color: palette.primaryStrong }]}>
@@ -107,103 +121,195 @@ export function TimePickerRow({
         )}
       </View>
 
-      {/* Hour selector */}
-      <View style={styles.selectorBlock}>
-        <View style={styles.selectorHeader}>
-          <Text style={[TYPE.captionStrong, { color: palette.text }]}>
-            Chọn Giờ ({active === 'start' ? 'Bắt đầu' : 'Kết thúc'})
+      {/* Cute Dual Swipe Wheel (Hour : Minute) */}
+      <View style={[styles.wheelCard, { backgroundColor: palette.bg, borderColor: palette.border }]}>
+        <View style={styles.wheelLabelsRow}>
+          <Text style={[TYPE.captionStrong, styles.wheelLabel, { color: palette.textMuted }]}>
+            Giờ ({active === 'start' ? 'Bắt đầu' : 'Kết thúc'})
           </Text>
-          <View style={styles.stepperRow}>
-            <Pressable
-              onPress={() => stepMinute(-60)}
-              style={[styles.stepBtn, { backgroundColor: palette.surfaceAlt }]}
-            >
-              <Text style={[TYPE.captionStrong, { color: palette.text }]}>-1g</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => stepMinute(60)}
-              style={[styles.stepBtn, { backgroundColor: palette.surfaceAlt }]}
-            >
-              <Text style={[TYPE.captionStrong, { color: palette.text }]}>+1g</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-          {HOURS.map((h) => {
-            const selected = h === hour;
-            return (
-              <Pressable
-                key={h}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setCurrentVal(joinMinutes(h, minute));
-                }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: selected ? palette.primary : palette.bg,
-                    borderColor: selected ? palette.primary : palette.border,
-                  },
-                ]}
-              >
-                <Text style={[TYPE.captionStrong, { color: selected ? palette.onPrimary : palette.text }]}>
-                  {pad2(h)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Minute selector (5-min quick chips + exact 1-min fine-tune) */}
-      <View style={styles.selectorBlock}>
-        <View style={styles.selectorHeader}>
-          <Text style={[TYPE.captionStrong, { color: palette.text }]}>
-            Chọn Phút (hiện tại: {pad2(minute)}p)
+          <View style={styles.colonSpacer} />
+          <Text style={[TYPE.captionStrong, styles.wheelLabel, { color: palette.textMuted }]}>
+            Phút
           </Text>
-          <View style={styles.stepperRow}>
-            <Pressable
-              onPress={() => stepMinute(-1)}
-              style={[styles.stepBtn, { backgroundColor: palette.surfaceAlt }]}
-            >
-              <Text style={[TYPE.captionStrong, { color: palette.text }]}>-1p</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => stepMinute(1)}
-              style={[styles.stepBtn, { backgroundColor: palette.surfaceAlt }]}
-            >
-              <Text style={[TYPE.captionStrong, { color: palette.text }]}>+1p</Text>
-            </Pressable>
-          </View>
         </View>
 
-        <View style={styles.minuteGrid}>
-          {QUICK_MINUTES.map((m) => {
-            const selected = m === minute;
-            return (
-              <Pressable
-                key={m}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setCurrentVal(joinMinutes(hour, m));
-                }}
-                style={[
-                  styles.minuteChip,
-                  {
-                    backgroundColor: selected ? palette.primary : palette.bg,
-                    borderColor: selected ? palette.primary : palette.border,
-                  },
-                ]}
-              >
-                <Text style={[TYPE.captionStrong, { color: selected ? palette.onPrimary : palette.text }]}>
-                  :{pad2(m)}
-                </Text>
-              </Pressable>
-            );
-          })}
+        <View style={styles.wheelStage}>
+          {/* Center selection band */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.centerBand,
+              {
+                backgroundColor: palette.primarySoft,
+                borderColor: palette.borderStrong,
+              },
+            ]}
+          />
+
+          <WheelColumn
+            items={HOURS}
+            value={hour}
+            onChange={(h) => setCurrentVal(joinMinutes(h, minute))}
+            palette={palette}
+          />
+
+          <View pointerEvents="none" style={styles.colonWrap}>
+            <Text style={[styles.colonText, { color: palette.primaryStrong }]}>:</Text>
+          </View>
+
+          <WheelColumn
+            items={MINUTES}
+            value={minute}
+            onChange={(m) => setCurrentVal(joinMinutes(hour, m))}
+            palette={palette}
+          />
         </View>
+
+        <Text style={[TYPE.tiny, { color: palette.textMuted, textAlign: 'center' }]}>
+          Vuốt lên / xuống để chọn giờ & phút
+        </Text>
       </View>
+    </View>
+  );
+}
+
+type WheelProps = {
+  items: readonly number[];
+  value: number;
+  onChange: (next: number) => void;
+  palette: Palette;
+};
+
+function WheelColumn({ items, value, onChange, palette }: WheelProps) {
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastEmitted = useRef(value);
+  const ignoreNextSync = useRef(false);
+
+  // Programmatically align wheel when value changes externally (switching start/end or preset tap)
+  useEffect(() => {
+    if (ignoreNextSync.current && lastEmitted.current === value) {
+      ignoreNextSync.current = false;
+      return;
+    }
+    lastEmitted.current = value;
+    const targetY = value * ITEM_HEIGHT;
+    const t = setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: targetY, animated: false });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [value]);
+
+  useEffect(() => {
+    return () => {
+      if (snapTimer.current) clearTimeout(snapTimer.current);
+    };
+  }, []);
+
+  const commitIndex = (rawY: number, snapBack: boolean) => {
+    const idx = Math.max(0, Math.min(items.length - 1, Math.round(rawY / ITEM_HEIGHT)));
+    if (idx !== lastEmitted.current) {
+      lastEmitted.current = idx;
+      ignoreNextSync.current = true;
+      Haptics.selectionAsync().catch(() => {});
+      onChange(idx);
+    }
+    if (snapBack) {
+      const snappedY = idx * ITEM_HEIGHT;
+      if (Math.abs(rawY - snappedY) > 1) {
+        scrollRef.current?.scrollTo({ y: snappedY, animated: true });
+      }
+    }
+  };
+
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const idx = Math.max(0, Math.min(items.length - 1, Math.round(y / ITEM_HEIGHT)));
+    if (idx !== lastEmitted.current) {
+      lastEmitted.current = idx;
+      ignoreNextSync.current = true;
+      Haptics.selectionAsync().catch(() => {});
+      onChange(idx);
+    }
+
+    // On Web (iOS Safari), momentumScrollEnd doesn't fire reliably -> snap gently once scrolling pauses
+    if (Platform.OS === 'web') {
+      if (snapTimer.current) clearTimeout(snapTimer.current);
+      snapTimer.current = setTimeout(() => {
+        commitIndex(y, true);
+      }, 110);
+    }
+  };
+
+  const handleTapItem = (idx: number) => {
+    lastEmitted.current = idx;
+    ignoreNextSync.current = true;
+    Haptics.selectionAsync().catch(() => {});
+    onChange(idx);
+    scrollRef.current?.scrollTo({ y: idx * ITEM_HEIGHT, animated: true });
+  };
+
+  const webWheelStyle =
+    Platform.OS === 'web'
+      ? ({
+          overscrollBehavior: 'contain',
+          WebkitOverflowScrolling: 'touch',
+          scrollSnapType: 'y mandatory',
+        } as object)
+      : undefined;
+
+  const webItemStyle =
+    Platform.OS === 'web'
+      ? ({
+          scrollSnapAlign: 'center',
+        } as object)
+      : undefined;
+
+  return (
+    <View style={styles.columnWrap}>
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+        snapToInterval={ITEM_HEIGHT}
+        decelerationRate="fast"
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
+        onMomentumScrollEnd={(e) => commitIndex(e.nativeEvent.contentOffset.y, false)}
+        onScrollEndDrag={(e) => {
+          if (Platform.OS !== 'web') {
+            commitIndex(e.nativeEvent.contentOffset.y, false);
+          }
+        }}
+        contentContainerStyle={styles.wheelContent}
+        style={[styles.wheelScroll, webWheelStyle]}
+      >
+        {items.map((item) => {
+          const dist = Math.abs(item - value);
+          const isSelected = dist === 0;
+          const opacity = isSelected ? 1 : dist === 1 ? 0.58 : 0.25;
+          const fontSize = isSelected ? 24 : dist === 1 ? 17 : 14;
+
+          return (
+            <Pressable
+              key={item}
+              onPress={() => handleTapItem(item)}
+              style={[styles.wheelItem, webItemStyle]}
+            >
+              <Text
+                style={{
+                  fontFamily: isSelected ? FONT.extrabold : FONT.semibold,
+                  fontSize,
+                  color: isSelected ? palette.primaryStrong : palette.text,
+                  opacity,
+                }}
+              >
+                {pad2(item)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
@@ -240,46 +346,64 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  selectorBlock: {
+  wheelCard: {
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.2,
+    paddingVertical: SPACE.sm,
+    paddingHorizontal: SPACE.md,
     gap: 6,
   },
-  selectorHeader: {
+  wheelLabelsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  stepperRow: {
+  wheelLabel: {
+    flex: 1,
+    textAlign: 'center',
+  },
+  colonSpacer: {
+    width: 24,
+  },
+  wheelStage: {
+    height: WHEEL_HEIGHT,
     flexDirection: 'row',
-    gap: 6,
+    alignItems: 'center',
+    position: 'relative',
   },
-  stepBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-  },
-  chipsScroll: {
-    gap: 6,
-    paddingVertical: 2,
-  },
-  chip: {
-    width: 40,
-    height: 36,
-    borderRadius: RADIUS.sm,
+  centerBand: {
+    position: 'absolute',
+    left: 4,
+    right: 4,
+    top: SIDE_PAD,
+    height: ITEM_HEIGHT,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
+  },
+  columnWrap: {
+    flex: 1,
+    height: WHEEL_HEIGHT,
+    overflow: 'hidden',
+  },
+  wheelScroll: {
+    flex: 1,
+  },
+  wheelContent: {
+    paddingVertical: SIDE_PAD,
+  },
+  wheelItem: {
+    height: ITEM_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  minuteGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  minuteChip: {
-    width: '15.2%',
-    height: 34,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
+  colonWrap: {
+    width: 24,
+    height: WHEEL_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  colonText: {
+    fontFamily: FONT.extrabold,
+    fontSize: 24,
+    marginTop: -2,
   },
 });

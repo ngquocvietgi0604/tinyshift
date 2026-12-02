@@ -1,4 +1,3 @@
-import { Icon as Feather } from '../src/components/Icon';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -6,7 +5,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CuteCalendar } from '../src/components/CuteCalendar';
 import { DayShiftsSheet } from '../src/components/DayShiftsSheet';
 import { ExportSheet } from '../src/components/ExportSheet';
-import { LoanSection } from '../src/components/LoanSection';
+import { Icon as Feather } from '../src/components/Icon';
 import { LoanSheet } from '../src/components/LoanSheet';
 import { MonthSummaryCard } from '../src/components/MonthSummaryCard';
 import { SettingsSheet } from '../src/components/SettingsSheet';
@@ -31,9 +30,6 @@ export default function HomeScreen() {
     toggleLoanSettled,
     deleteLoan,
     updateSettings,
-    addPreset,
-    deletePreset,
-    importState,
   } = useTinyShift();
 
   const insets = useSafeAreaInsets();
@@ -98,12 +94,6 @@ export default function HomeScreen() {
     setLoanSheetOpen(true);
   };
 
-  const openEditLoan = (loan: LoanEntry) => {
-    setEditingLoan(loan);
-    setLoanInitialDate(loan.date);
-    setLoanSheetOpen(true);
-  };
-
   const selectedDayStats = selectedDate ? summary.daysMap[selectedDate] : undefined;
 
   return (
@@ -112,24 +102,12 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: insets.bottom + SPACE.xl + 20 },
+          { paddingBottom: insets.bottom + SPACE.xl + 16 },
         ]}
       >
         <View style={styles.inner}>
           <View style={styles.topBar}>
-            <View>
-              <View style={styles.brandRow}>
-                <Text style={[TYPE.title, { color: palette.text }]}>TinyShift</Text>
-                <View style={[styles.cuteTag, { backgroundColor: palette.primarySoft }]}>
-                  <Text style={[TYPE.tiny, { color: palette.primaryStrong }]}>ghi công ✨</Text>
-                </View>
-              </View>
-              {state.settings.userName.trim().length > 0 && (
-                <Text style={[TYPE.caption, { color: palette.textMuted }]}>
-                  Xin chào, {state.settings.userName.trim()} 🌸
-                </Text>
-              )}
-            </View>
+            <Text style={[TYPE.title, { color: palette.text }]}>TinyShift</Text>
 
             <View style={styles.topActions}>
               <Pressable
@@ -160,7 +138,7 @@ export default function HomeScreen() {
                     opacity: pressed ? 0.75 : 1,
                   },
                 ]}
-                accessibilityLabel="Cài đặt"
+                accessibilityLabel="Cài đặt màu sắc"
               >
                 <Feather name="settings" size={18} color={palette.text} />
               </Pressable>
@@ -208,7 +186,7 @@ export default function HomeScreen() {
           <MonthSummaryCard
             summary={summary}
             palette={palette}
-            onPressSettings={() => setSettingsOpen(true)}
+            onPressLoan={() => openAddLoan()}
           />
 
           <CuteCalendar
@@ -217,17 +195,6 @@ export default function HomeScreen() {
             daysMap={summary.daysMap}
             palette={palette}
             onSelectDate={(dk) => setSelectedDate(dk)}
-          />
-
-          <LoanSection
-            summary={summary}
-            palette={palette}
-            onAddLoan={() => openAddLoan()}
-            onEditLoan={openEditLoan}
-            onToggleSettled={(id) => {
-              toggleLoanSettled(id);
-              notify('Đã cập nhật trạng thái khoản vay ✨');
-            }}
           />
         </View>
       </ScrollView>
@@ -262,6 +229,7 @@ export default function HomeScreen() {
         visible={loanSheetOpen}
         initialDate={loanInitialDate}
         editingLoan={editingLoan}
+        monthLoans={summary.loans}
         palette={palette}
         onClose={() => setLoanSheetOpen(false)}
         onSaveNew={(input) => {
@@ -271,6 +239,14 @@ export default function HomeScreen() {
         onSaveEdit={(loan) => {
           updateLoan(loan);
           notify('Đã cập nhật khoản vay / ứng ✨');
+        }}
+        onToggleSettled={(id) => {
+          toggleLoanSettled(id);
+          notify('Đã cập nhật trạng thái ✨');
+        }}
+        onSelectEditLoan={(loan) => {
+          setEditingLoan(loan);
+          setLoanInitialDate(loan.date);
         }}
         onDelete={(id) => {
           deleteLoan(id);
@@ -289,14 +265,10 @@ export default function HomeScreen() {
 
       <SettingsSheet
         visible={settingsOpen}
-        state={state}
+        currentTheme={state.settings.theme}
         palette={palette}
         onClose={() => setSettingsOpen(false)}
-        onUpdateSettings={updateSettings}
-        onAddPreset={addPreset}
-        onDeletePreset={deletePreset}
-        onImportState={importState}
-        onNotify={notify}
+        onSelectTheme={(theme) => updateSettings({ theme })}
       />
 
       <Toast message={toast} palette={palette} />
@@ -323,16 +295,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACE.sm,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-  },
-  cuteTag: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
   },
   topActions: {
     flexDirection: 'row',

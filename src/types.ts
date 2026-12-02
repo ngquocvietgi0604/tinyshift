@@ -1,4 +1,4 @@
-export type ThemeKey = 'peach' | 'mint' | 'lavender';
+export type ThemeKey = 'peach' | 'mint' | 'lavender' | 'butter' | 'sky';
 
 export type ShiftEntry = {
   id: string;
