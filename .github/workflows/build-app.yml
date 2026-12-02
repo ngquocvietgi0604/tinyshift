@@ -143,11 +143,13 @@ jobs:
 
       - name: Optimize Gradle properties for small & fast APK
         run: |
+          sed -i '/^android\.enableProguardInReleaseBuilds=/d' android/gradle.properties
           sed -i '/^android\.enableMinifyInReleaseBuilds=/d' android/gradle.properties
           sed -i '/^android\.enableShrinkResourcesInReleaseBuilds=/d' android/gradle.properties
           sed -i '/^android\.enablePngCrunchInReleaseBuilds=/d' android/gradle.properties
           sed -i '/^org\.gradle\.parallel=/d' android/gradle.properties
           {
+            echo "android.enableProguardInReleaseBuilds=true"
             echo "android.enableMinifyInReleaseBuilds=true"
             echo "android.enableShrinkResourcesInReleaseBuilds=true"
             echo "android.enablePngCrunchInReleaseBuilds=true"

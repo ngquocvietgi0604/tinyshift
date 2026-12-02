@@ -1,9 +1,9 @@
+import { ImageFormat, makeImageFromView } from '@shopify/react-native-skia';
 import { Directory, File, Paths } from 'expo-file-system';
 import { requestPermissionsAsync, saveToLibraryAsync } from 'expo-media-library/legacy';
 import * as Sharing from 'expo-sharing';
 import type React from 'react';
 import type { View } from 'react-native';
-import { captureRef } from 'react-native-view-shot';
 import type { Palette } from '../theme';
 import type { AppState } from '../types';
 import { buildMonthExcelFilename, generateMonthExcelBytes } from './excel';
@@ -45,17 +45,15 @@ export async function captureReceiptPng(
   _palette: Palette,
 ): Promise<string | null> {
   try {
-    if (!viewRef.current) return null;
-    const uri = await captureRef(
-      viewRef as unknown as React.RefObject<React.Component | null>,
-      {
-        format: 'png',
-        quality: 1,
-        result: 'tmpfile',
-        fileName: `TinyShift_Thang_${pad2(summary.month)}_${summary.year}`,
-      },
+    const snapshot = await makeImageFromView(
+      viewRef as unknown as React.RefObject<React.Component<unknown, unknown> | null>,
     );
-    return uri || null;
+    if (!snapshot) return null;
+    const pngBytes = snapshot.encodeToBytes(ImageFormat.PNG);
+    const filename = `TinyShift_Thang_${pad2(summary.month)}_${summary.year}.png`;
+    const file = new File(exportDir(), filename);
+    file.writeSync(pngBytes);
+    return file.uri;
   } catch {
     return null;
   }
