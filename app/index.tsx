@@ -6,15 +6,13 @@ import { CuteCalendar } from '../src/components/CuteCalendar';
 import { DayShiftsSheet } from '../src/components/DayShiftsSheet';
 import { ExportSheet } from '../src/components/ExportSheet';
 import { Icon as Feather } from '../src/components/Icon';
-import { LoanSheet } from '../src/components/LoanSheet';
 import { MonthSummaryCard } from '../src/components/MonthSummaryCard';
 import { SettingsSheet } from '../src/components/SettingsSheet';
 import { Toast } from '../src/components/Toast';
 import { useTinyShift } from '../src/store/store';
 import { RADIUS, SPACE, TYPE } from '../src/theme';
-import type { LoanEntry } from '../src/types';
 import { computeMonthSummary } from '../src/utils/summary';
-import { pad2, shiftMonth, toDateKey, todayDateKey } from '../src/utils/time';
+import { pad2, shiftMonth } from '../src/utils/time';
 
 const MAX_WIDTH = 640;
 
@@ -26,7 +24,6 @@ export default function HomeScreen() {
     updateShift,
     deleteShift,
     addLoan,
-    updateLoan,
     toggleLoanSettled,
     deleteLoan,
     updateSettings,
@@ -41,9 +38,6 @@ export default function HomeScreen() {
   const [viewMonth, setViewMonth] = useState(currentMonth);
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [loanSheetOpen, setLoanSheetOpen] = useState(false);
-  const [loanInitialDate, setLoanInitialDate] = useState(() => todayDateKey());
-  const [editingLoan, setEditingLoan] = useState<LoanEntry | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -80,18 +74,6 @@ export default function HomeScreen() {
     Haptics.selectionAsync().catch(() => {});
     setViewYear(currentYear);
     setViewMonth(currentMonth);
-  };
-
-  const openAddLoan = (forDate?: string) => {
-    setEditingLoan(null);
-    if (forDate) {
-      setLoanInitialDate(forDate);
-    } else if (isViewingCurrentMonth) {
-      setLoanInitialDate(todayDateKey());
-    } else {
-      setLoanInitialDate(toDateKey(viewYear, viewMonth, 1));
-    }
-    setLoanSheetOpen(true);
   };
 
   const selectedDayStats = selectedDate ? summary.daysMap[selectedDate] : undefined;
@@ -183,11 +165,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-          <MonthSummaryCard
-            summary={summary}
-            palette={palette}
-            onPressLoan={() => openAddLoan()}
-          />
+          <MonthSummaryCard summary={summary} palette={palette} />
 
           <CuteCalendar
             year={viewYear}
@@ -203,6 +181,7 @@ export default function HomeScreen() {
         visible={selectedDate !== null}
         dateKey={selectedDate}
         shifts={selectedDayStats?.shifts ?? []}
+        loans={selectedDayStats?.loans ?? []}
         presets={state.settings.quickPresets}
         palette={palette}
         onClose={() => setSelectedDate(null)}
@@ -218,32 +197,15 @@ export default function HomeScreen() {
           deleteShift(id);
           notify('Đã xoá đợt làm');
         }}
-      />
-
-      <LoanSheet
-        visible={loanSheetOpen}
-        initialDate={loanInitialDate}
-        editingLoan={editingLoan}
-        monthLoans={summary.loans}
-        palette={palette}
-        onClose={() => setLoanSheetOpen(false)}
-        onSaveNew={(input) => {
+        onAddLoan={(input) => {
           addLoan(input);
           notify('Đã lưu khoản vay / ứng ✨');
         }}
-        onSaveEdit={(loan) => {
-          updateLoan(loan);
-          notify('Đã cập nhật khoản vay / ứng ✨');
-        }}
-        onToggleSettled={(id) => {
+        onToggleLoanSettled={(id) => {
           toggleLoanSettled(id);
           notify('Đã cập nhật trạng thái ✨');
         }}
-        onSelectEditLoan={(loan) => {
-          setEditingLoan(loan);
-          setLoanInitialDate(loan.date);
-        }}
-        onDelete={(id) => {
+        onDeleteLoan={(id) => {
           deleteLoan(id);
           notify('Đã xoá khoản vay / ứng');
         }}

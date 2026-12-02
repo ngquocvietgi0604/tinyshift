@@ -1,5 +1,5 @@
 import type { LoanEntry, ShiftEntry } from '../types';
-import { monthKey, shiftDurationMinutes } from './time';
+import { formatTime, formatVnd, isOvernightShift, monthKey, shiftDurationMinutes } from './time';
 
 export type DayStats = {
   date: string;
@@ -131,4 +131,81 @@ export function computeMonthSummary(
     settledLoanCount,
     takeHome,
   };
+}
+
+export type MonthTableRow = {
+  date: string;
+  morning: string[];
+  afternoon: string[];
+  evening: string[];
+  totalMinutes: number;
+  netLoan: number;
+  notes: string[];
+};
+
+export function classifyShiftSlot(shift: ShiftEntry): 'morning' | 'afternoon' | 'evening' {
+  const noteLower = shift.note.toLowerCase();
+  if (noteLower.includes('sáng')) return 'morning';
+  if (noteLower.includes('chiều')) return 'afternoon';
+  if (noteLower.includes('tối') || noteLower.includes('đêm')) return 'evening';
+  if (shift.startMinutes < 12 * 60) return 'morning';
+  if (shift.startMinutes < 18 * 60) return 'afternoon';
+  return 'evening';
+}
+
+export function formatShiftRange(shift: ShiftEntry): string {
+  const endText = isOvernightShift(shift.startMinutes, shift.endMinutes)
+    ? `${formatTime(shift.endMinutes)} (+1)`
+    : formatTime(shift.endMinutes);
+  return `${formatTime(shift.startMinutes)}-${endText}`;
+}
+
+/** Builds 1 row per active day (has shifts and/or loans), shared by Excel and PNG Table Poster. */
+export function buildMonthTableRows(summary: MonthSummary): MonthTableRow[] {
+  const activeDays = Object.values(summary.daysMap)
+    .filter((d) => d.shiftCount > 0 || d.hasLoan)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  return activeDays.map((day) => {
+    const morning: string[] = [];
+    const afternoon: string[] = [];
+    const evening: string[] = [];
+    const notes: string[] = [];
+
+    for (const shift of day.shifts) {
+      const range = formatShiftRange(shift);
+      const slot = classifyShiftSlot(shift);
+      if (slot === 'morning') morning.push(range);
+      else if (slot === 'afternoon') afternoon.push(range);
+      else evening.push(range);
+
+      const cleanNote = shift.note.trim();
+      if (
+        cleanNote &&
+        cleanNote.toLowerCase() !== 'ca sáng' &&
+        cleanNote.toLowerCase() !== 'ca chiều' &&
+        cleanNote.toLowerCase() !== 'ca tối'
+      ) {
+        notes.push(cleanNote);
+      }
+    }
+
+    for (const loan of day.loans) {
+      const prefix = loan.direction === 'borrow' ? 'Vay' : 'Cho vay';
+      const amtText = `${loan.direction === 'borrow' ? '-' : '+'}${formatVnd(loan.amount)}`;
+      const settledTag = loan.settled ? ' [Đã trả riêng]' : '';
+      const detail = loan.note ? `${prefix}: ${loan.note} (${amtText})${settledTag}` : `${prefix} ${amtText}${settledTag}`;
+      notes.push(detail);
+    }
+
+    return {
+      date: day.date,
+      morning,
+      afternoon,
+      evening,
+      totalMinutes: day.totalMinutes,
+      netLoan: day.netLoan,
+      notes,
+    };
+  });
 }

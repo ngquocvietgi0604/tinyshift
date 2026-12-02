@@ -1,6 +1,5 @@
-import { Icon as Feather } from './Icon';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { RADIUS, SPACE, TYPE, type Palette } from '../theme';
 import type { MonthSummary } from '../utils/summary';
 import { formatDecimalHours, formatDurationLong, formatSignedVnd } from '../utils/time';
@@ -9,10 +8,9 @@ import { Mascot } from './Mascot';
 type Props = {
   summary: MonthSummary;
   palette: Palette;
-  onPressLoan: () => void;
 };
 
-export function MonthSummaryCard({ summary, palette, onPressLoan }: Props) {
+export function MonthSummaryCard({ summary, palette }: Props) {
   const moodText =
     summary.totalMinutes === 0
       ? 'Chạm vào ngày bất kỳ để ghi giờ làm nha!'
@@ -20,8 +18,9 @@ export function MonthSummaryCard({ summary, palette, onPressLoan }: Props) {
         ? 'Tháng này chăm chỉ xuất sắc luôn ✨'
         : 'Đang giữ nhịp rất tốt đó, cố lên nha 🌸';
 
-  const netColor = summary.netLoan > 0 ? palette.lend : summary.netLoan < 0 ? palette.borrow : palette.textMuted;
-  const netBg = summary.netLoan > 0 ? palette.lendSoft : summary.netLoan < 0 ? palette.borrowSoft : palette.surfaceSoft;
+  const hasLoan = summary.netLoan !== 0;
+  const netColor = summary.netLoan > 0 ? palette.lend : palette.borrow;
+  const netBg = summary.netLoan > 0 ? palette.lendSoft : palette.borrowSoft;
 
   return (
     <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -43,33 +42,16 @@ export function MonthSummaryCard({ summary, palette, onPressLoan }: Props) {
             <Text style={[TYPE.caption, { color: palette.textMuted }]}>
               {summary.workedDaysCount} ngày · {summary.shiftCount} đợt
             </Text>
+            {hasLoan && (
+              <View style={[styles.metaChip, { backgroundColor: netBg }]}>
+                <Text style={[TYPE.captionStrong, { color: netColor }]}>
+                  {formatSignedVnd(summary.netLoan)}
+                </Text>
+              </View>
+            )}
           </View>
         </View>
       </View>
-
-      <View style={[styles.divider, { backgroundColor: palette.border }]} />
-
-      <Pressable
-        onPress={onPressLoan}
-        style={({ pressed }) => [
-          styles.loanRow,
-          { backgroundColor: netBg, opacity: pressed ? 0.78 : 1 },
-        ]}
-      >
-        <View style={styles.loanLeft}>
-          <Feather
-            name={summary.netLoan >= 0 ? 'trending-up' : 'trending-down'}
-            size={15}
-            color={netColor}
-          />
-          <Text style={[TYPE.caption, { color: palette.textMuted }]}>Vay / Ứng tháng này:</Text>
-          <Text style={[TYPE.captionStrong, { color: netColor }]}>{formatSignedVnd(summary.netLoan)}</Text>
-        </View>
-        <View style={[styles.plusPill, { backgroundColor: palette.surface }]}>
-          <Feather name="plus" size={13} color={palette.primaryStrong} />
-          <Text style={[TYPE.tiny, { color: palette.primaryStrong }]}>Ghi vay</Text>
-        </View>
-      </Pressable>
     </View>
   );
 }
@@ -103,34 +85,6 @@ const styles = StyleSheet.create({
   metaChip: {
     paddingHorizontal: 9,
     paddingVertical: 2,
-    borderRadius: RADIUS.pill,
-  },
-  divider: {
-    height: 1,
-    marginVertical: SPACE.md,
-  },
-  loanRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACE.sm,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 9,
-    borderRadius: RADIUS.md,
-  },
-  loanLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-    flexWrap: 'wrap',
-  },
-  plusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
     borderRadius: RADIUS.pill,
   },
 });

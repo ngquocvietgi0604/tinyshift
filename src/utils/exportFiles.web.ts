@@ -3,16 +3,14 @@ import type { View } from 'react-native';
 import type { Palette } from '../theme';
 import type { AppState } from '../types';
 import { buildMonthExcelFilename, generateMonthExcelBytes } from './excel';
-import type { MonthSummary } from './summary';
+import { buildMonthTableRows, type MonthSummary } from './summary';
 import {
   formatDecimalHours,
   formatDurationCompact,
   formatDurationLong,
   formatShortDateVi,
   formatSignedVnd,
-  formatTime,
   formatVnd,
-  isOvernightShift,
   pad2,
   todayDateKey,
   weekdayShortVi,
@@ -77,6 +75,14 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
   return `${cut}…`;
 }
 
+function shortMoney(amount: number): string {
+  if (amount === 0) return '-';
+  const sign = amount > 0 ? '+' : '-';
+  const abs = Math.abs(amount);
+  if (abs >= 1000 && abs % 1000 === 0) return `${sign}${abs / 1000}k`;
+  return `${sign}${formatVnd(abs)}`;
+}
+
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -87,7 +93,7 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** Generates an offline .xlsx file and downloads/shares it in the browser (works on Safari iPhone). */
+/** Generates an offline 1-sheet .xlsx file and downloads/shares it. */
 export async function exportMonthExcel(summary: MonthSummary, userName: string): Promise<ExportOutcome> {
   try {
     const bytes = generateMonthExcelBytes(summary, userName);
@@ -105,8 +111,8 @@ export async function exportMonthExcel(summary: MonthSummary, userName: string):
 }
 
 /**
- * Renders a crisp 2x Retina PNG poster of the month's worked days, shifts, total hours,
- * and borrow/lend adjustments using HTML5 Canvas (works offline on iOS Safari & desktop).
+ * Renders a super clean, table-layout 2x Retina PNG poster:
+ * Ngày | Sáng | Chiều | Tối | Giờ | Vay/Ứng + TỔNG CỘNG footer + Ghi chú vay/ứng.
  */
 export async function captureReceiptPng(
   _viewRef: React.RefObject<React.ComponentRef<typeof View> | null>,
@@ -118,26 +124,27 @@ export async function captureReceiptPng(
     if (typeof document === 'undefined') return null;
 
     const scale = 2;
-    const width = 440;
+    const width = 560;
     const pad = 20;
     const innerW = width - pad * 2;
+    const tableRows = buildMonthTableRows(summary);
     const activeLoans = summary.loans.filter((l) => !l.settled);
-    const hasWage = summary.hourlyRate > 0;
     const fontFamily = '"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
-    const headerH = userName.trim() ? 86 : 74;
-    const kpiH = 88;
-    const dayRowHeights = summary.workedDays.map((d) => Math.max(36, 14 + d.shifts.length * 18));
-    const daysCardH =
-      summary.workedDays.length === 0
-        ? 68
-        : 40 + dayRowHeights.reduce((a, b) => a + b, 0) + 12;
-    const loansCardH = activeLoans.length > 0 ? 40 + activeLoans.length * 28 + 12 : 0;
-    const footerH = hasWage ? 66 : 0;
+    const headerH = 74;
+    const kpiH = 78;
+    const thH = 34;
+    const rowHeights = tableRows.map((r) => {
+      const maxLines = Math.max(1, r.morning.length, r.afternoon.length, r.evening.length);
+      return Math.max(38, 16 + maxLines * 15);
+    });
+    const totalRowH = 36;
+    const tableBodyH = tableRows.length === 0 ? 48 : rowHeights.reduce((a, b) => a + b, 0);
+    const tableH = thH + tableBodyH + totalRowH;
+    const notesH = activeLoans.length > 0 ? 36 + activeLoans.length * 22 + 10 : 0;
 
-    let totalH = pad + headerH + 12 + kpiH + 12 + daysCardH;
-    if (loansCardH > 0) totalH += 12 + loansCardH;
-    if (footerH > 0) totalH += 12 + footerH;
+    let totalH = pad + headerH + 12 + kpiH + 12 + tableH;
+    if (notesH > 0) totalH += 12 + notesH;
     totalH += 34;
 
     const canvas = document.createElement('canvas');
@@ -153,25 +160,23 @@ export async function captureReceiptPng(
     let y = pad;
     const monthLabel = `${pad2(summary.month)}/${summary.year}`;
 
-    // Header card
-    drawRoundedRect(ctx, pad, y, innerW, headerH, 18);
+    // Header banner
+    drawRoundedRect(ctx, pad, y, innerW, headerH, 16);
     ctx.fillStyle = palette.surface;
     ctx.fill();
     ctx.strokeStyle = palette.border;
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Cute Mochi Cat logo badge
     const logoImg = await loadImage('/apple-touch-icon.png');
-    const logoSize = 50;
-    const logoX = pad + 12;
+    const logoSize = 48;
+    const logoX = pad + 13;
     const logoY = y + (headerH - logoSize) / 2;
     ctx.save();
-    drawRoundedRect(ctx, logoX, logoY, logoSize, logoSize, 14);
+    drawRoundedRect(ctx, logoX, logoY, logoSize, logoSize, 13);
     ctx.clip();
-    if (logoImg) {
-      ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
-    } else {
+    if (logoImg) ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
+    else {
       ctx.fillStyle = palette.primarySoft;
       ctx.fillRect(logoX, logoY, logoSize, logoSize);
     }
@@ -179,19 +184,14 @@ export async function captureReceiptPng(
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = palette.primaryStrong;
-    ctx.font = `700 11px ${fontFamily}`;
-    ctx.fillText('TINYSHIFT ✨', pad + 74, y + 26);
-
     ctx.fillStyle = palette.text;
-    ctx.font = `800 19px ${fontFamily}`;
-    ctx.fillText(`Bảng Công Tháng ${monthLabel}`, pad + 74, y + 49);
+    ctx.font = `800 20px ${fontFamily}`;
+    ctx.fillText(`Bảng Công Tháng ${monthLabel}`, pad + 74, y + 36);
 
-    if (userName.trim()) {
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = `500 12px ${fontFamily}`;
-      ctx.fillText(fitText(ctx, `Nhân viên: ${userName.trim()}`, innerW - 90), pad + 74, y + 70);
-    }
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `500 12px ${fontFamily}`;
+    const subLine = `${userName.trim() ? `${userName.trim()} · ` : ''}${summary.workedDaysCount} ngày đi làm · ${summary.shiftCount} đợt`;
+    ctx.fillText(subLine, pad + 74, y + 56);
 
     y += headerH + 12;
 
@@ -199,187 +199,230 @@ export async function captureReceiptPng(
     const gap = 10;
     const halfW = (innerW - gap) / 2;
 
-    drawRoundedRect(ctx, pad, y, halfW, kpiH, 16);
+    drawRoundedRect(ctx, pad, y, halfW, kpiH, 14);
     ctx.fillStyle = palette.primarySoft;
     ctx.fill();
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 10px ${fontFamily}`;
-    ctx.fillText('TỔNG GIỜ LÀM', pad + 14, y + 24);
+    ctx.fillText('TỔNG GIỜ LÀM', pad + 14, y + 22);
     ctx.fillStyle = palette.primaryStrong;
-    ctx.font = `800 16px ${fontFamily}`;
-    ctx.fillText(fitText(ctx, formatDurationLong(summary.totalMinutes), halfW - 24), pad + 14, y + 49);
+    ctx.font = `800 17px ${fontFamily}`;
+    ctx.fillText(formatDurationLong(summary.totalMinutes), pad + 14, y + 46);
     ctx.fillStyle = palette.textMuted;
     ctx.font = `500 11px ${fontFamily}`;
-    ctx.fillText(
-      `${formatDecimalHours(summary.totalMinutes)}h · ${summary.workedDaysCount} ngày · ${summary.shiftCount} đợt`,
-      pad + 14,
-      y + 70,
-    );
+    ctx.fillText(`Quy đổi: ${formatDecimalHours(summary.totalMinutes)} giờ`, pad + 14, y + 65);
 
     const rightX = pad + halfW + gap;
-    drawRoundedRect(ctx, rightX, y, halfW, kpiH, 16);
+    drawRoundedRect(ctx, rightX, y, halfW, kpiH, 14);
     ctx.fillStyle =
       summary.netLoan > 0 ? palette.lendSoft : summary.netLoan < 0 ? palette.borrowSoft : palette.surface;
     ctx.fill();
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 10px ${fontFamily}`;
-    ctx.fillText('TỔNG VAY / ỨNG', rightX + 14, y + 24);
+    ctx.fillText('TỔNG VAY / ỨNG', rightX + 14, y + 22);
     ctx.fillStyle =
       summary.netLoan > 0 ? palette.lend : summary.netLoan < 0 ? palette.borrow : palette.text;
-    ctx.font = `800 16px ${fontFamily}`;
-    ctx.fillText(fitText(ctx, formatSignedVnd(summary.netLoan), halfW - 24), rightX + 14, y + 49);
+    ctx.font = `800 17px ${fontFamily}`;
+    ctx.fillText(formatSignedVnd(summary.netLoan), rightX + 14, y + 46);
     ctx.fillStyle = palette.textMuted;
     ctx.font = `500 10.5px ${fontFamily}`;
     ctx.fillText(
       fitText(ctx, `Vay -${formatVnd(summary.totalBorrowed)} · Cho +${formatVnd(summary.totalLent)}`, halfW - 24),
       rightX + 14,
-      y + 70,
+      y + 65,
     );
 
     y += kpiH + 12;
 
-    // Worked days card
-    drawRoundedRect(ctx, pad, y, innerW, daysCardH, 16);
+    // Structured Table
+    // Columns sum to innerW = 520: Date(66) | Sáng(108) | Chiều(108) | Tối(108) | Giờ(56) | Vay/Ứng(74)
+    const cols = [
+      { label: 'Ngày', w: 66 },
+      { label: 'Ca sáng', w: 108 },
+      { label: 'Ca chiều', w: 108 },
+      { label: 'Ca tối', w: 108 },
+      { label: 'Tổng giờ', w: 56 },
+      { label: 'Vay/Ứng', w: 74 },
+    ];
+    const colX: number[] = [];
+    let accX = pad;
+    for (const c of cols) {
+      colX.push(accX);
+      accX += c.w;
+    }
+
+    ctx.save();
+    drawRoundedRect(ctx, pad, y, innerW, tableH, 14);
+    ctx.clip();
+
+    // Table background
     ctx.fillStyle = palette.surface;
-    ctx.fill();
-    ctx.strokeStyle = palette.border;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.fillRect(pad, y, innerW, tableH);
+
+    // Table header row
+    ctx.fillStyle = palette.primarySoft;
+    ctx.fillRect(pad, y, innerW, thH);
 
     ctx.fillStyle = palette.primaryStrong;
     ctx.font = `700 11px ${fontFamily}`;
-    ctx.fillText(`CÁC NGÀY ĐI LÀM (${summary.workedDaysCount} NGÀY)`, pad + 14, y + 24);
+    ctx.textAlign = 'center';
+    cols.forEach((c, i) => {
+      ctx.fillText(c.label, colX[i] + c.w / 2, y + 21);
+    });
 
-    if (summary.workedDays.length === 0) {
+    // Rows
+    let ry = y + thH;
+    if (tableRows.length === 0) {
       ctx.fillStyle = palette.textMuted;
       ctx.font = `400 12px ${fontFamily}`;
-      ctx.fillText('Chưa có ngày làm nào trong tháng.', pad + 14, y + 50);
+      ctx.fillText('Chưa có dữ liệu chấm công hay vay/ứng trong tháng này.', pad + innerW / 2, ry + 28);
+      ry += 48;
     } else {
-      let rowY = y + 36;
-      summary.workedDays.forEach((day, idx) => {
-        const rh = dayRowHeights[idx];
-        if (idx > 0) {
-          ctx.beginPath();
-          ctx.moveTo(pad + 14, rowY);
-          ctx.lineTo(pad + innerW - 14, rowY);
-          ctx.strokeStyle = palette.border;
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
+      tableRows.forEach((row, idx) => {
+        const rh = rowHeights[idx];
+        ctx.fillStyle = idx % 2 === 1 ? palette.bg : palette.surface;
+        ctx.fillRect(pad, ry, innerW, rh);
 
+        // Horizontal divider
+        ctx.beginPath();
+        ctx.moveTo(pad, ry);
+        ctx.lineTo(pad + innerW, ry);
+        ctx.strokeStyle = palette.border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Date + weekday
         ctx.fillStyle = palette.text;
-        ctx.font = `700 12px ${fontFamily}`;
-        ctx.fillText(formatShortDateVi(day.date), pad + 14, rowY + 17);
+        ctx.font = `700 11.5px ${fontFamily}`;
+        ctx.fillText(formatShortDateVi(row.date), colX[0] + cols[0].w / 2, ry + 16);
         ctx.fillStyle = palette.textMuted;
-        ctx.font = `600 10px ${fontFamily}`;
-        ctx.fillText(weekdayShortVi(day.date), pad + 14, rowY + 31);
+        ctx.font = `600 9.5px ${fontFamily}`;
+        ctx.fillText(weekdayShortVi(row.date), colX[0] + cols[0].w / 2, ry + 30);
 
-        ctx.fillStyle = palette.text;
-        ctx.font = `500 12px ${fontFamily}`;
-        day.shifts.forEach((s, sIdx) => {
-          const line =
-            `${formatTime(s.startMinutes)}–${formatTime(s.endMinutes)}` +
-            `${isOvernightShift(s.startMinutes, s.endMinutes) ? ' (+1)' : ''}` +
-            `${s.note ? ` · ${s.note}` : ''}`;
-          ctx.fillText(fitText(ctx, line, innerW - 142), pad + 64, rowY + 18 + sIdx * 18);
+        // Morning / Afternoon / Evening
+        const shiftsArr = [row.morning, row.afternoon, row.evening];
+        shiftsArr.forEach((arr, sIdx) => {
+          const ci = sIdx + 1;
+          const cx = colX[ci] + cols[ci].w / 2;
+          if (arr.length === 0) {
+            ctx.fillStyle = palette.borderStrong;
+            ctx.font = `500 11px ${fontFamily}`;
+            ctx.fillText('-', cx, ry + rh / 2 + 4);
+          } else {
+            ctx.fillStyle = palette.text;
+            ctx.font = `500 10.5px ${fontFamily}`;
+            const startLineY = ry + (rh - (arr.length - 1) * 14) / 2 + 4;
+            arr.forEach((txt, li) => {
+              ctx.fillText(fitText(ctx, txt, cols[ci].w - 8), cx, startLineY + li * 14);
+            });
+          }
         });
 
-        const durText = formatDurationCompact(day.totalMinutes);
-        const badgeW = 54;
-        const badgeX = pad + innerW - 14 - badgeW;
-        const badgeY = rowY + (rh - 22) / 2;
-        drawRoundedRect(ctx, badgeX, badgeY, badgeW, 22, 11);
-        ctx.fillStyle = palette.surfaceSoft;
-        ctx.fill();
-        ctx.fillStyle = palette.primaryStrong;
-        ctx.font = `700 11px ${fontFamily}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(durText, badgeX + badgeW / 2, badgeY + 15);
-        ctx.textAlign = 'left';
+        // Total hours
+        ctx.fillStyle = row.totalMinutes > 0 ? palette.primaryStrong : palette.borderStrong;
+        ctx.font = `700 11.5px ${fontFamily}`;
+        ctx.fillText(
+          row.totalMinutes > 0 ? formatDurationCompact(row.totalMinutes) : '-',
+          colX[4] + cols[4].w / 2,
+          ry + rh / 2 + 4,
+        );
 
-        rowY += rh;
+        // Loan net
+        ctx.fillStyle =
+          row.netLoan < 0 ? palette.borrow : row.netLoan > 0 ? palette.lend : palette.borderStrong;
+        ctx.font = `700 11px ${fontFamily}`;
+        ctx.fillText(shortMoney(row.netLoan), colX[5] + cols[5].w / 2, ry + rh / 2 + 4);
+
+        ry += rh;
       });
     }
 
-    y += daysCardH;
+    // Total footer row
+    ctx.fillStyle = palette.surfaceSoft;
+    ctx.fillRect(pad, ry, innerW, totalRowH);
+    ctx.beginPath();
+    ctx.moveTo(pad, ry);
+    ctx.lineTo(pad + innerW, ry);
+    ctx.strokeStyle = palette.borderStrong;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
 
-    // Loans card
+    ctx.fillStyle = palette.text;
+    ctx.font = `800 11px ${fontFamily}`;
+    ctx.fillText('TỔNG', colX[0] + cols[0].w / 2, ry + 22);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `600 11px ${fontFamily}`;
+    ctx.fillText(`${summary.workedDaysCount} ngày đi làm · ${summary.shiftCount} đợt`, colX[1] + 10, ry + 22);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = palette.primaryStrong;
+    ctx.font = `800 12px ${fontFamily}`;
+    ctx.fillText(formatDurationCompact(summary.totalMinutes), colX[4] + cols[4].w / 2, ry + 22);
+
+    ctx.fillStyle =
+      summary.netLoan < 0 ? palette.borrow : summary.netLoan > 0 ? palette.lend : palette.text;
+    ctx.font = `800 11.5px ${fontFamily}`;
+    ctx.fillText(shortMoney(summary.netLoan), colX[5] + cols[5].w / 2, ry + 22);
+
+    // Vertical column grid lines (skip inside total span cols 2 & 3)
+    ctx.strokeStyle = palette.border;
+    ctx.lineWidth = 1;
+    for (let i = 1; i < cols.length; i += 1) {
+      const endLineY = i === 2 || i === 3 ? ry : y + tableH;
+      ctx.beginPath();
+      ctx.moveTo(colX[i], y);
+      ctx.lineTo(colX[i], endLineY);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // Outer table border
+    drawRoundedRect(ctx, pad, y, innerW, tableH, 14);
+    ctx.strokeStyle = palette.borderStrong;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    y += tableH;
+
+    // Loan notes box
     if (activeLoans.length > 0) {
       y += 12;
-      drawRoundedRect(ctx, pad, y, innerW, loansCardH, 16);
+      drawRoundedRect(ctx, pad, y, innerW, notesH, 14);
       ctx.fillStyle = palette.surface;
       ctx.fill();
       ctx.strokeStyle = palette.border;
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      ctx.fillStyle = palette.coin;
-      ctx.font = `700 11px ${fontFamily}`;
-      ctx.fillText(`CHI TIẾT VAY / ỨNG (${activeLoans.length} KHOẢN)`, pad + 14, y + 24);
-
-      let lY = y + 36;
-      activeLoans.forEach((l, idx) => {
-        if (idx > 0) {
-          ctx.beginPath();
-          ctx.moveTo(pad + 14, lY);
-          ctx.lineTo(pad + innerW - 14, lY);
-          ctx.strokeStyle = palette.border;
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-        const isBorrow = l.direction === 'borrow';
-        ctx.fillStyle = palette.textMuted;
-        ctx.font = `500 11.5px ${fontFamily}`;
-        ctx.fillText(formatShortDateVi(l.date), pad + 14, lY + 18);
-
-        ctx.fillStyle = palette.text;
-        ctx.font = `500 12px ${fontFamily}`;
-        const label = l.note || (isBorrow ? 'Tôi vay / ứng' : 'Quản lý vay');
-        ctx.fillText(fitText(ctx, label, innerW - 165), pad + 64, lY + 18);
-
-        ctx.fillStyle = isBorrow ? palette.borrow : palette.lend;
-        ctx.font = `700 12px ${fontFamily}`;
-        ctx.textAlign = 'right';
-        ctx.fillText(formatSignedVnd(isBorrow ? -l.amount : l.amount), pad + innerW - 14, lY + 18);
-        ctx.textAlign = 'left';
-
-        lY += 28;
-      });
-
-      y += loansCardH;
-    }
-
-    // Take-home footer banner
-    if (hasWage) {
-      y += 12;
-      drawRoundedRect(ctx, pad, y, innerW, footerH, 16);
-      ctx.fillStyle = palette.primary;
-      ctx.fill();
-
-      ctx.fillStyle = palette.onPrimary;
-      ctx.globalAlpha = 0.9;
-      ctx.font = `500 11px ${fontFamily}`;
-      ctx.fillText(
-        `Công ${formatVnd(summary.estimatedPay)} ${formatSignedVnd(summary.netLoan)}`,
-        pad + 16,
-        y + 24,
-      );
-      ctx.globalAlpha = 1;
-      ctx.font = `700 12px ${fontFamily}`;
-      ctx.fillText('THỰC NHẬN DỰ KIẾN', pad + 16, y + 46);
-
-      ctx.font = `800 20px ${fontFamily}`;
-      ctx.textAlign = 'right';
-      ctx.fillText(formatVnd(Math.max(0, summary.takeHome)), pad + innerW - 16, y + 42);
       ctx.textAlign = 'left';
+      ctx.fillStyle = palette.coin;
+      ctx.font = `700 10.5px ${fontFamily}`;
+      ctx.fillText('GHI CHÚ VAY / ỨNG', pad + 14, y + 22);
 
-      y += footerH;
+      let ny = y + 40;
+      activeLoans.forEach((l) => {
+        const isBorrow = l.direction === 'borrow';
+        ctx.fillStyle = palette.text;
+        ctx.font = `500 11.5px ${fontFamily}`;
+        const label = `• ${formatShortDateVi(l.date)}: ${l.note || (isBorrow ? 'Tôi vay / ứng' : 'Quản lý vay')}`;
+        ctx.fillText(fitText(ctx, label, innerW - 140), pad + 14, ny);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = isBorrow ? palette.borrow : palette.lend;
+        ctx.font = `700 11.5px ${fontFamily}`;
+        ctx.fillText(formatSignedVnd(isBorrow ? -l.amount : l.amount), pad + innerW - 14, ny);
+        ctx.textAlign = 'left';
+        ny += 22;
+      });
     }
 
+    ctx.textAlign = 'center';
     ctx.fillStyle = palette.textMuted;
     ctx.font = `600 10.5px ${fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(`Tạo bằng TinyShift · Tháng ${monthLabel}`, width / 2, totalH - 12);
+    ctx.fillText(`TinyShift · Tháng ${monthLabel}`, width / 2, totalH - 12);
 
     return canvas.toDataURL('image/png');
   } catch {

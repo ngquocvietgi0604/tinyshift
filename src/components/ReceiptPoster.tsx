@@ -1,16 +1,14 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { RADIUS, SPACE, TYPE, type Palette } from '../theme';
-import type { MonthSummary } from '../utils/summary';
+import { buildMonthTableRows, type MonthSummary } from '../utils/summary';
 import {
   formatDecimalHours,
   formatDurationCompact,
   formatDurationLong,
   formatShortDateVi,
   formatSignedVnd,
-  formatTime,
   formatVnd,
-  isOvernightShift,
   pad2,
   weekdayShortVi,
 } from '../utils/time';
@@ -22,15 +20,22 @@ type Props = {
   palette: Palette;
 };
 
+function shortMoney(amount: number): string {
+  if (amount === 0) return '-';
+  const sign = amount > 0 ? '+' : '-';
+  const abs = Math.abs(amount);
+  if (abs >= 1000 && abs % 1000 === 0) return `${sign}${abs / 1000}k`;
+  return `${sign}${formatVnd(abs)}`;
+}
+
 /**
- * Cute monthly summary poster captured to PNG for download / Zalo sharing.
- * Automatically fills in every worked day (with all split shifts), total hours,
- * and total borrow/lend adjustments for the month.
+ * Clean, easy-to-read table-layout monthly summary poster (1 row per day:
+ * Ngày | Sáng | Chiều | Tối | Tổng | Vay/Ứng + Totals row).
  */
 export function ReceiptPoster({ summary, userName, palette }: Props) {
   const monthLabel = `${pad2(summary.month)}/${summary.year}`;
-  const hasWage = summary.hourlyRate > 0;
-  const activeLoans = summary.loans.filter((l) => !l.settled);
+  const tableRows = buildMonthTableRows(summary);
+  const loanNotes = summary.loans.filter((l) => !l.settled);
 
   return (
     <View
@@ -40,19 +45,19 @@ export function ReceiptPoster({ summary, userName, palette }: Props) {
         { backgroundColor: palette.bg, borderColor: palette.borderStrong },
       ]}
     >
-      {/* Cute header */}
+      {/* Header */}
       <View style={[styles.headerBanner, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-        <Mascot palette={palette} totalMinutes={summary.totalMinutes} size={50} />
+        <Mascot palette={palette} totalMinutes={summary.totalMinutes} size={46} />
         <View style={{ flex: 1 }}>
-          <Text style={[TYPE.captionStrong, { color: palette.primaryStrong }]}>TINYSHIFT ✨</Text>
           <Text style={[TYPE.title, { color: palette.text }]}>Bảng Công Tháng {monthLabel}</Text>
-          {userName.trim().length > 0 && (
-            <Text style={[TYPE.caption, { color: palette.textMuted }]}>Nhân viên: {userName.trim()}</Text>
-          )}
+          <Text style={[TYPE.caption, { color: palette.textMuted }]}>
+            {userName.trim() ? `${userName.trim()} · ` : ''}
+            {summary.workedDaysCount} ngày · {summary.shiftCount} đợt làm
+          </Text>
         </View>
       </View>
 
-      {/* Top Totals */}
+      {/* Top 2 KPI pills */}
       <View style={styles.kpiRow}>
         <View style={[styles.kpiCard, { backgroundColor: palette.primarySoft }]}>
           <Text style={[TYPE.tiny, { color: palette.textMuted }]}>TỔNG GIỜ LÀM</Text>
@@ -60,7 +65,7 @@ export function ReceiptPoster({ summary, userName, palette }: Props) {
             {formatDurationLong(summary.totalMinutes)}
           </Text>
           <Text style={[TYPE.tiny, { color: palette.textMuted }]}>
-            {formatDecimalHours(summary.totalMinutes)}h · {summary.workedDaysCount} ngày · {summary.shiftCount} đợt
+            Quy đổi: {formatDecimalHours(summary.totalMinutes)} giờ
           </Text>
         </View>
 
@@ -99,104 +104,117 @@ export function ReceiptPoster({ summary, userName, palette }: Props) {
         </View>
       </View>
 
-      {/* Worked days list */}
-      <View style={[styles.sectionCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-        <Text style={[TYPE.captionStrong, { color: palette.primaryStrong, marginBottom: 6 }]}>
-          CÁC NGÀY ĐI LÀM ({summary.workedDaysCount} NGÀY)
-        </Text>
-        {summary.workedDays.length === 0 ? (
-          <Text style={[TYPE.caption, { color: palette.textMuted }]}>Chưa có ngày làm nào trong tháng.</Text>
+      {/* Structured Table: 1 row per day */}
+      <View style={[styles.tableBox, { backgroundColor: palette.surface, borderColor: palette.borderStrong }]}>
+        {/* Table Header */}
+        <View style={[styles.tr, styles.thRow, { backgroundColor: palette.primarySoft, borderBottomColor: palette.borderStrong }]}>
+          <Text style={[styles.th, styles.colDate, { color: palette.primaryStrong }]}>Ngày</Text>
+          <Text style={[styles.th, styles.colShift, { color: palette.primaryStrong }]}>Sáng</Text>
+          <Text style={[styles.th, styles.colShift, { color: palette.primaryStrong }]}>Chiều</Text>
+          <Text style={[styles.th, styles.colShift, { color: palette.primaryStrong }]}>Tối</Text>
+          <Text style={[styles.th, styles.colTotal, { color: palette.primaryStrong }]}>Giờ</Text>
+          <Text style={[styles.th, styles.colLoan, { color: palette.primaryStrong }]}>Vay/Ứng</Text>
+        </View>
+
+        {tableRows.length === 0 ? (
+          <View style={styles.emptyRow}>
+            <Text style={[TYPE.caption, { color: palette.textMuted }]}>
+              Chưa có dữ liệu chấm công hay vay/ứng trong tháng này.
+            </Text>
+          </View>
         ) : (
-          summary.workedDays.map((day, idx) => (
+          tableRows.map((row, idx) => (
             <View
-              key={day.date}
+              key={row.date}
               style={[
-                styles.dayRow,
-                idx > 0 && { borderTopWidth: 1, borderTopColor: palette.border },
+                styles.tr,
+                {
+                  backgroundColor: idx % 2 === 1 ? palette.bg : palette.surface,
+                  borderBottomColor: palette.border,
+                },
               ]}
             >
-              <View style={styles.dayDateCol}>
-                <Text style={[TYPE.captionStrong, { color: palette.text }]}>
-                  {formatShortDateVi(day.date)}
-                </Text>
-                <Text style={[TYPE.tiny, { color: palette.textMuted }]}>
-                  {weekdayShortVi(day.date)}
-                </Text>
+              <View style={styles.colDate}>
+                <Text style={[styles.tdBold, { color: palette.text }]}>{formatShortDateVi(row.date)}</Text>
+                <Text style={[styles.tdTiny, { color: palette.textMuted }]}>{weekdayShortVi(row.date)}</Text>
               </View>
-
-              <View style={styles.dayShiftsCol}>
-                {day.shifts.map((s) => (
-                  <Text key={s.id} style={[TYPE.caption, { color: palette.text }]} numberOfLines={1}>
-                    {formatTime(s.startMinutes)}–{formatTime(s.endMinutes)}
-                    {isOvernightShift(s.startMinutes, s.endMinutes) ? ' (+1)' : ''}
-                    {s.note ? ` · ${s.note}` : ''}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={[styles.dayDurBadge, { backgroundColor: palette.surfaceSoft }]}>
-                <Text style={[TYPE.captionStrong, { color: palette.primaryStrong }]}>
-                  {formatDurationCompact(day.totalMinutes)}
-                </Text>
-              </View>
+              <Text style={[styles.td, styles.colShift, { color: palette.text }]} numberOfLines={2}>
+                {row.morning.length > 0 ? row.morning.join('\n') : '-'}
+              </Text>
+              <Text style={[styles.td, styles.colShift, { color: palette.text }]} numberOfLines={2}>
+                {row.afternoon.length > 0 ? row.afternoon.join('\n') : '-'}
+              </Text>
+              <Text style={[styles.td, styles.colShift, { color: palette.text }]} numberOfLines={2}>
+                {row.evening.length > 0 ? row.evening.join('\n') : '-'}
+              </Text>
+              <Text style={[styles.tdBold, styles.colTotal, { color: palette.primaryStrong }]}>
+                {row.totalMinutes > 0 ? formatDurationCompact(row.totalMinutes) : '-'}
+              </Text>
+              <Text
+                style={[
+                  styles.tdBold,
+                  styles.colLoan,
+                  {
+                    color:
+                      row.netLoan < 0
+                        ? palette.borrow
+                        : row.netLoan > 0
+                          ? palette.lend
+                          : palette.textMuted,
+                  },
+                ]}
+              >
+                {shortMoney(row.netLoan)}
+              </Text>
             </View>
           ))
         )}
+
+        {/* Totals Footer Row */}
+        <View style={[styles.tr, styles.totalRow, { backgroundColor: palette.surfaceSoft, borderTopColor: palette.borderStrong }]}>
+          <Text style={[styles.tdBold, styles.colDate, { color: palette.text }]}>TỔNG</Text>
+          <Text style={[styles.tdTiny, styles.colShiftSpan, { color: palette.textMuted }]}>
+            {summary.workedDaysCount} ngày · {summary.shiftCount} đợt
+          </Text>
+          <Text style={[styles.tdBold, styles.colTotal, { color: palette.primaryStrong }]}>
+            {formatDurationCompact(summary.totalMinutes)}
+          </Text>
+          <Text
+            style={[
+              styles.tdBold,
+              styles.colLoan,
+              {
+                color:
+                  summary.netLoan < 0
+                    ? palette.borrow
+                    : summary.netLoan > 0
+                      ? palette.lend
+                      : palette.text,
+              },
+            ]}
+          >
+            {shortMoney(summary.netLoan)}
+          </Text>
+        </View>
       </View>
 
-      {/* Loans detail */}
-      {activeLoans.length > 0 && (
-        <View style={[styles.sectionCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          <Text style={[TYPE.captionStrong, { color: palette.coin, marginBottom: 6 }]}>
-            CHI TIẾT VAY / ỨNG ({activeLoans.length} KHOẢN)
-          </Text>
-          {activeLoans.map((l, idx) => {
-            const isBorrow = l.direction === 'borrow';
-            return (
-              <View
-                key={l.id}
-                style={[
-                  styles.loanRow,
-                  idx > 0 && { borderTopWidth: 1, borderTopColor: palette.border },
-                ]}
-              >
-                <Text style={[TYPE.caption, { color: palette.textMuted, width: 44 }]}>
-                  {formatShortDateVi(l.date)}
-                </Text>
-                <Text style={[TYPE.caption, { color: palette.text, flex: 1 }]} numberOfLines={1}>
-                  {l.note || (isBorrow ? 'Tôi vay / ứng' : 'Quản lý vay')}
-                </Text>
-                <Text
-                  style={[
-                    TYPE.captionStrong,
-                    { color: isBorrow ? palette.borrow : palette.lend },
-                  ]}
-                >
-                  {formatSignedVnd(isBorrow ? -l.amount : l.amount)}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      )}
-
-      {/* Footer total */}
-      {hasWage && (
-        <View style={[styles.footerBanner, { backgroundColor: palette.primary }]}>
-          <View>
-            <Text style={[TYPE.tiny, { color: palette.onPrimary, opacity: 0.9 }]}>
-              Công {formatVnd(summary.estimatedPay)} {formatSignedVnd(summary.netLoan)}
+      {/* Loan notes summary if any */}
+      {loanNotes.length > 0 && (
+        <View style={[styles.notesBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Text style={[TYPE.tiny, { color: palette.coin, marginBottom: 4 }]}>GHI CHÚ VAY / ỨNG</Text>
+          {loanNotes.map((l) => (
+            <Text key={l.id} style={[TYPE.caption, { color: palette.text }]}>
+              • {formatShortDateVi(l.date)}: {l.note || (l.direction === 'borrow' ? 'Tôi vay / ứng' : 'Quản lý vay')}{' '}
+              <Text style={{ color: l.direction === 'borrow' ? palette.borrow : palette.lend }}>
+                ({formatSignedVnd(l.direction === 'borrow' ? -l.amount : l.amount)})
+              </Text>
             </Text>
-            <Text style={[TYPE.captionStrong, { color: palette.onPrimary }]}>THỰC NHẬN DỰ KIẾN</Text>
-          </View>
-          <Text style={[TYPE.title, { color: palette.onPrimary }]}>
-            {formatVnd(Math.max(0, summary.takeHome))}
-          </Text>
+          ))}
         </View>
       )}
 
-      <Text style={[TYPE.tiny, { color: palette.textMuted, textAlign: 'center', marginTop: 2 }]}>
-        Tạo bằng TinyShift · Tháng {monthLabel}
+      <Text style={[TYPE.tiny, { color: palette.textMuted, textAlign: 'center' }]}>
+        TinyShift · Tháng {monthLabel}
       </Text>
     </View>
   );
@@ -215,7 +233,7 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    padding: SPACE.md,
+    padding: SPACE.sm + 2,
   },
   kpiRow: {
     flexDirection: 'row',
@@ -224,44 +242,74 @@ const styles = StyleSheet.create({
   kpiCard: {
     flex: 1,
     borderRadius: RADIUS.md,
-    padding: SPACE.md,
+    padding: SPACE.sm + 2,
     gap: 2,
   },
-  sectionCard: {
+  tableBox: {
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    padding: SPACE.md,
+    overflow: 'hidden',
   },
-  dayRow: {
+  tr: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.sm,
     paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderBottomWidth: 1,
   },
-  dayDateCol: {
-    width: 44,
+  thRow: {
+    paddingVertical: 8,
   },
-  dayShiftsCol: {
+  totalRow: {
+    borderBottomWidth: 0,
+    borderTopWidth: 1,
+    paddingVertical: 8,
+  },
+  th: {
+    ...TYPE.tiny,
+    textAlign: 'center',
+  },
+  td: {
+    fontSize: 9.5,
+    lineHeight: 13,
+    textAlign: 'center',
+  },
+  tdBold: {
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  tdTiny: {
+    fontSize: 9,
+    textAlign: 'center',
+  },
+  colDate: {
+    width: 40,
+    alignItems: 'center',
+  },
+  colShift: {
     flex: 1,
-    gap: 1,
+    paddingHorizontal: 1,
   },
-  dayDurBadge: {
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  colShiftSpan: {
+    flex: 3,
+    textAlign: 'left',
+    paddingLeft: 6,
   },
-  loanRow: {
-    flexDirection: 'row',
+  colTotal: {
+    width: 36,
+  },
+  colLoan: {
+    width: 48,
+  },
+  emptyRow: {
+    padding: SPACE.md,
     alignItems: 'center',
-    gap: SPACE.sm,
-    paddingVertical: 5,
   },
-  footerBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  notesBox: {
     borderRadius: RADIUS.md,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: SPACE.md,
+    borderWidth: 1,
+    padding: SPACE.sm + 2,
+    gap: 2,
   },
 });

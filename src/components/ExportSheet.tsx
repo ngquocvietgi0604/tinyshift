@@ -225,20 +225,20 @@ export function ExportSheet({ visible, summary, userName, palette, onClose, onNo
                   TinyShift_Thang_{pad2(summary.month)}_{summary.year}.xlsx
                 </Text>
                 <Text style={[TYPE.caption, { color: palette.textMuted, textAlign: 'center' }]}>
-                  File Excel chuẩn gồm 2 trang tính mở trực tiếp bằng Excel, Google Sheets hoặc Zalo:
+                  File Excel gọn 1 trang tính duy nhất (mỗi ngày 1 dòng) mở trực tiếp bằng Excel, Google Sheets hoặc Zalo:
                 </Text>
 
                 <View style={styles.sheetBullets}>
                   <View style={[styles.bulletRow, { backgroundColor: palette.surface }]}>
                     <Feather name="check-circle" size={15} color={palette.lend} />
                     <Text style={[TYPE.caption, { color: palette.text, flex: 1 }]}>
-                      <Text style={TYPE.captionStrong}>Sheet 1 (Chấm công):</Text> {summary.shiftCount} đợt làm chi tiết từng ngày, giờ bắt đầu/kết thúc, số phút và quy đổi giờ.
+                      <Text style={TYPE.captionStrong}>Cột Ca sáng / Ca chiều / Ca tối:</Text> Gom tất cả các đợt trong cùng 1 ngày về đúng 1 dòng + Tổng giờ.
                     </Text>
                   </View>
                   <View style={[styles.bulletRow, { backgroundColor: palette.surface }]}>
                     <Feather name="check-circle" size={15} color={palette.lend} />
                     <Text style={[TYPE.caption, { color: palette.text, flex: 1 }]}>
-                      <Text style={TYPE.captionStrong}>Sheet 2 (Vay ứng & Tổng kết):</Text> {summary.loans.length} khoản vay/ứng theo ngày và tổng kết thực nhận tháng {monthLabel}.
+                      <Text style={TYPE.captionStrong}>Cột Vay / Ứng & Tổng cộng:</Text> Gộp ngay trên cùng 1 bảng theo từng ngày kèm dòng tổng giờ & tổng vay cuối bảng.
                     </Text>
                   </View>
                 </View>

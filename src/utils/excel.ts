@@ -1,3 +1,4 @@
+import type { ShiftEntry } from '../types';
 import type { MonthSummary } from './summary';
 import {
   formatDateVi,
@@ -5,14 +6,14 @@ import {
   formatDurationCompact,
   formatDurationLong,
   formatTime,
+  formatVnd,
   isOvernightShift,
   pad2,
-  shiftDurationMinutes,
   weekdayFullVi,
 } from './time';
 
 // Pure-TypeScript OOXML (.xlsx) generator using STORE-mode ZIP (method 0).
-// Zero external dependencies and zero Node polyfills -> works identically in Hermes, Expo Go, iOS, Android, and Jest.
+// Single worksheet: 1 row per day with Morning / Afternoon / Evening shift columns + Loans column + Totals.
 
 function encodeUtf8(str: string): Uint8Array {
   if (typeof TextEncoder !== 'undefined') {
@@ -79,15 +80,14 @@ function buildZip(entries: ZipEntry[]): Uint8Array {
     const crc = crc32(data);
     const size = data.length;
 
-    // Local file header (30 bytes + filename)
     const local = new Uint8Array(30 + nameBytes.length);
     const lv = new DataView(local.buffer);
-    lv.setUint32(0, 0x04034b50, true); // signature
-    lv.setUint16(4, 20, true); // version needed
-    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
-    lv.setUint16(8, 0, true); // compression: STORE
-    lv.setUint16(10, 0, true); // mod time
-    lv.setUint16(12, 0x5421, true); // mod date
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0x5421, true);
     lv.setUint32(14, crc, true);
     lv.setUint32(18, size, true);
     lv.setUint32(22, size, true);
@@ -97,7 +97,6 @@ function buildZip(entries: ZipEntry[]): Uint8Array {
 
     localParts.push(local, data);
 
-    // Central directory header (46 bytes + filename)
     const central = new Uint8Array(46 + nameBytes.length);
     const cv = new DataView(central.buffer);
     cv.setUint32(0, 0x02014b50, true);
@@ -180,12 +179,14 @@ const S = {
   HEADER: 2,
   CELL: 3,
   CELL_CENTER: 4,
-  NUM_INT: 5,
-  NUM_DEC: 6,
-  TOTAL_LABEL: 7,
-  TOTAL_MONEY: 8,
+  NUM_DEC: 5,
+  TOTAL_LABEL: 6,
+  TOTAL_CENTER: 7,
+  TOTAL_DEC: 8,
   BORROW_MONEY: 9,
   LEND_MONEY: 10,
+  TOTAL_BORROW: 11,
+  TOTAL_LEND: 12,
 } as const;
 
 function buildSheetXml(rows: CellSpec[][], colWidths: number[]): string {
@@ -221,8 +222,7 @@ function buildSheetXml(rows: CellSpec[][], colWidths: number[]): string {
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <numFmts count="3">
-    <numFmt numFmtId="164" formatCode="#,##0&quot;đ&quot;;-#,##0&quot;đ&quot;;0&quot;đ&quot;"/>
+  <numFmts count="2">
     <numFmt numFmtId="165" formatCode="+#,##0&quot;đ&quot;;-#,##0&quot;đ&quot;;0&quot;đ&quot;"/>
     <numFmt numFmtId="166" formatCode="0.00"/>
   </numFmts>
@@ -250,18 +250,20 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     </border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="11">
+  <cellXfs count="13">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
     <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
-    <xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
-    <xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+    <xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
     <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="164" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="165" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
-    <xf numFmtId="165" fontId="4" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+    <xf numFmtId="166" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+    <xf numFmtId="165" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+    <xf numFmtId="165" fontId="4" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+    <xf numFmtId="165" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+    <xf numFmtId="165" fontId="4" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
   </cellXfs>
 </styleSheet>`;
 
@@ -271,7 +273,6 @@ const CONTENT_TYPES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`;
 
@@ -283,38 +284,53 @@ const ROOT_RELS_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 const WORKBOOK_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <sheets>
-    <sheet name="Cham cong" sheetId="1" r:id="rId1"/>
-    <sheet name="Vay ung &amp; Tong ket" sheetId="2" r:id="rId2"/>
+    <sheet name="Bang cong" sheetId="1" r:id="rId1"/>
   </sheets>
 </workbook>`;
 
 const WORKBOOK_RELS_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
-  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`;
 
 export function buildMonthExcelFilename(year: number, month: number): string {
   return `TinyShift_Thang_${pad2(month)}_${year}.xlsx`;
 }
 
+function classifyShiftSlot(shift: ShiftEntry): 'morning' | 'afternoon' | 'evening' {
+  const noteLower = shift.note.toLowerCase();
+  if (noteLower.includes('sáng')) return 'morning';
+  if (noteLower.includes('chiều')) return 'afternoon';
+  if (noteLower.includes('tối') || noteLower.includes('đêm')) return 'evening';
+  // Fallback by start time: < 12:00 morning, 12:00..17:59 afternoon, >= 18:00 evening
+  if (shift.startMinutes < 12 * 60) return 'morning';
+  if (shift.startMinutes < 18 * 60) return 'afternoon';
+  return 'evening';
+}
+
+function formatShiftRange(shift: ShiftEntry): string {
+  const endText = isOvernightShift(shift.startMinutes, shift.endMinutes)
+    ? `${formatTime(shift.endMinutes)} (+1)`
+    : formatTime(shift.endMinutes);
+  return `${formatTime(shift.startMinutes)}-${endText}`;
+}
+
 /**
- * Generates a real .xlsx binary (Uint8Array) with 2 worksheets:
- * 1) Cham cong: every shift with exact start/end hour:minute, duration in minutes & decimal hours, totals
- * 2) Vay ung & Tong ket: every borrow/lend record by date + final monthly summary
+ * Generates a clean 1-sheet .xlsx binary (Uint8Array):
+ * Each active day (has work shifts and/or loans) is 1 single row with:
+ * STT | Ngày | Thứ | Ca sáng | Ca chiều | Ca tối | Tổng giờ | Quy đổi (h) | Vay / Ứng (VNĐ) | Ghi chú
  */
 export function generateMonthExcelBytes(summary: MonthSummary, userName = ''): Uint8Array {
   const monthLabel = `${pad2(summary.month)}/${summary.year}`;
   const ownerSuffix = userName.trim() ? ` - ${userName.trim()}` : '';
 
-  // Sheet 1: Shifts
-  const sheet1Rows: CellSpec[][] = [
+  const rows: CellSpec[][] = [
     [{ kind: 'str', value: `TINYSHIFT - BẢNG CHẤM CÔNG THÁNG ${monthLabel}${ownerSuffix}`, style: S.TITLE }],
     [
       {
         kind: 'str',
-        value: `Tổng giờ làm: ${formatDurationLong(summary.totalMinutes)} (${formatDecimalHours(summary.totalMinutes)} giờ) · ${summary.workedDaysCount} ngày · ${summary.shiftCount} đợt`,
+        value: `Tổng giờ làm: ${formatDurationLong(summary.totalMinutes)} (${formatDecimalHours(summary.totalMinutes)} giờ) · ${summary.workedDaysCount} ngày · Vay/Ứng: Vay -${formatVnd(summary.totalBorrowed)} / Cho vay +${formatVnd(summary.totalLent)}`,
       },
     ],
     [],
@@ -322,140 +338,106 @@ export function generateMonthExcelBytes(summary: MonthSummary, userName = ''): U
       { kind: 'str', value: 'STT', style: S.HEADER },
       { kind: 'str', value: 'Ngày', style: S.HEADER },
       { kind: 'str', value: 'Thứ', style: S.HEADER },
-      { kind: 'str', value: 'Bắt đầu', style: S.HEADER },
-      { kind: 'str', value: 'Kết thúc', style: S.HEADER },
-      { kind: 'str', value: 'Số phút', style: S.HEADER },
-      { kind: 'str', value: 'Thời lượng', style: S.HEADER },
-      { kind: 'str', value: 'Quy đổi giờ', style: S.HEADER },
+      { kind: 'str', value: 'Ca sáng', style: S.HEADER },
+      { kind: 'str', value: 'Ca chiều', style: S.HEADER },
+      { kind: 'str', value: 'Ca tối', style: S.HEADER },
+      { kind: 'str', value: 'Tổng giờ', style: S.HEADER },
+      { kind: 'str', value: 'Quy đổi (h)', style: S.HEADER },
+      { kind: 'str', value: 'Vay / Ứng (VNĐ)', style: S.HEADER },
       { kind: 'str', value: 'Ghi chú', style: S.HEADER },
     ],
   ];
 
-  if (summary.shifts.length === 0) {
-    sheet1Rows.push([{ kind: 'str', value: 'Chưa có dữ liệu chấm công trong tháng này.', style: S.CELL }]);
+  // Combine every day that has either shifts OR loans, sorted ascending by date (1 row per day!)
+  const activeDays = Object.values(summary.daysMap)
+    .filter((d) => d.shiftCount > 0 || d.hasLoan)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (activeDays.length === 0) {
+    rows.push([{ kind: 'str', value: 'Chưa có dữ liệu chấm công hay vay/ứng trong tháng này.', style: S.CELL }]);
   } else {
-    summary.shifts.forEach((shift, idx) => {
-      const dur = shiftDurationMinutes(shift.startMinutes, shift.endMinutes);
-      const endText = isOvernightShift(shift.startMinutes, shift.endMinutes)
-        ? `${formatTime(shift.endMinutes)} (+1)`
-        : formatTime(shift.endMinutes);
-      sheet1Rows.push([
+    activeDays.forEach((day, idx) => {
+      const morning: string[] = [];
+      const afternoon: string[] = [];
+      const evening: string[] = [];
+      const notes: string[] = [];
+
+      for (const shift of day.shifts) {
+        const range = formatShiftRange(shift);
+        const slot = classifyShiftSlot(shift);
+        if (slot === 'morning') morning.push(range);
+        else if (slot === 'afternoon') afternoon.push(range);
+        else evening.push(range);
+
+        const cleanNote = shift.note.trim();
+        if (
+          cleanNote &&
+          cleanNote.toLowerCase() !== 'ca sáng' &&
+          cleanNote.toLowerCase() !== 'ca chiều' &&
+          cleanNote.toLowerCase() !== 'ca tối'
+        ) {
+          notes.push(cleanNote);
+        }
+      }
+
+      for (const loan of day.loans) {
+        const prefix = loan.direction === 'borrow' ? 'Vay' : 'Cho vay';
+        const amtText = `${loan.direction === 'borrow' ? '-' : '+'}${formatVnd(loan.amount)}`;
+        const settledTag = loan.settled ? ' [Đã trả riêng]' : '';
+        const detail = loan.note ? `${prefix}: ${loan.note} (${amtText})${settledTag}` : `${prefix} ${amtText}${settledTag}`;
+        notes.push(detail);
+      }
+
+      const loanCell: CellSpec =
+        day.netLoan !== 0
+          ? { kind: 'num', value: day.netLoan, style: day.netLoan < 0 ? S.BORROW_MONEY : S.LEND_MONEY }
+          : { kind: 'str', value: '', style: S.CELL_CENTER };
+
+      rows.push([
         { kind: 'num', value: idx + 1, style: S.CELL_CENTER },
-        { kind: 'str', value: formatDateVi(shift.date), style: S.CELL_CENTER },
-        { kind: 'str', value: weekdayFullVi(shift.date), style: S.CELL_CENTER },
-        { kind: 'str', value: formatTime(shift.startMinutes), style: S.CELL_CENTER },
-        { kind: 'str', value: endText, style: S.CELL_CENTER },
-        { kind: 'num', value: dur, style: S.NUM_INT },
-        { kind: 'str', value: formatDurationCompact(dur), style: S.CELL_CENTER },
-        { kind: 'num', value: Number((dur / 60).toFixed(2)), style: S.NUM_DEC },
-        { kind: 'str', value: shift.note || '', style: S.CELL },
-      ]);
-    });
-  }
-
-  sheet1Rows.push([
-    { kind: 'str', value: '', style: S.TOTAL_LABEL },
-    { kind: 'str', value: 'TỔNG CỘNG', style: S.TOTAL_LABEL },
-    { kind: 'str', value: `${summary.workedDaysCount} ngày`, style: S.TOTAL_LABEL },
-    { kind: 'str', value: '', style: S.TOTAL_LABEL },
-    { kind: 'str', value: `${summary.shiftCount} đợt`, style: S.TOTAL_LABEL },
-    { kind: 'num', value: summary.totalMinutes, style: S.TOTAL_LABEL },
-    { kind: 'str', value: formatDurationCompact(summary.totalMinutes), style: S.TOTAL_LABEL },
-    { kind: 'num', value: Number((summary.totalMinutes / 60).toFixed(2)), style: S.TOTAL_LABEL },
-    summary.hourlyRate > 0
-      ? { kind: 'num', value: summary.estimatedPay, style: S.TOTAL_MONEY }
-      : { kind: 'str', value: 'Chỉ tính giờ', style: S.TOTAL_LABEL },
-  ]);
-
-  // Sheet 2: Loans & Summary
-  const sheet2Rows: CellSpec[][] = [
-    [{ kind: 'str', value: `TINYSHIFT - SỔ VAY & ỨNG TIỀN THÁNG ${monthLabel}${ownerSuffix}`, style: S.TITLE }],
-    [],
-    [
-      { kind: 'str', value: 'STT', style: S.HEADER },
-      { kind: 'str', value: 'Ngày', style: S.HEADER },
-      { kind: 'str', value: 'Loại giao dịch', style: S.HEADER },
-      { kind: 'str', value: 'Số tiền (VNĐ)', style: S.HEADER },
-      { kind: 'str', value: 'Trạng thái', style: S.HEADER },
-      { kind: 'str', value: 'Ghi chú', style: S.HEADER },
-    ],
-  ];
-
-  const loansChrono = summary.loans.slice().sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
-  if (loansChrono.length === 0) {
-    sheet2Rows.push([{ kind: 'str', value: 'Không có khoản vay / ứng trong tháng này.', style: S.CELL }]);
-  } else {
-    loansChrono.forEach((loan, idx) => {
-      const signed = loan.direction === 'borrow' ? -loan.amount : loan.amount;
-      sheet2Rows.push([
-        { kind: 'num', value: idx + 1, style: S.CELL_CENTER },
-        { kind: 'str', value: formatDateVi(loan.date), style: S.CELL_CENTER },
+        { kind: 'str', value: formatDateVi(day.date), style: S.CELL_CENTER },
+        { kind: 'str', value: weekdayFullVi(day.date), style: S.CELL_CENTER },
+        { kind: 'str', value: morning.join(', '), style: S.CELL_CENTER },
+        { kind: 'str', value: afternoon.join(', '), style: S.CELL_CENTER },
+        { kind: 'str', value: evening.join(', '), style: S.CELL_CENTER },
         {
           kind: 'str',
-          value: loan.direction === 'borrow' ? 'Tôi vay / Ứng lương (-)' : 'Quản lý vay / Chi hộ (+)',
-          style: S.CELL,
+          value: day.totalMinutes > 0 ? formatDurationCompact(day.totalMinutes) : '',
+          style: S.CELL_CENTER,
         },
-        { kind: 'num', value: signed, style: loan.direction === 'borrow' ? S.BORROW_MONEY : S.LEND_MONEY },
-        { kind: 'str', value: loan.settled ? 'Đã trả riêng' : 'Tính vào lương', style: S.CELL_CENTER },
-        { kind: 'str', value: loan.note || '', style: S.CELL },
+        day.totalMinutes > 0
+          ? { kind: 'num', value: Number((day.totalMinutes / 60).toFixed(2)), style: S.NUM_DEC }
+          : { kind: 'str', value: '', style: S.CELL_CENTER },
+        loanCell,
+        { kind: 'str', value: notes.join(' · '), style: S.CELL },
       ]);
     });
   }
 
-  sheet2Rows.push(
-    [],
-    [
-      { kind: 'str', value: 'TỔNG KẾT THÁNG', style: S.HEADER },
-      { kind: 'str', value: monthLabel, style: S.HEADER },
-      { kind: 'str', value: 'Giá trị', style: S.HEADER },
-    ],
-    [
-      { kind: 'str', value: 'Tổng giờ làm', style: S.CELL },
-      { kind: 'str', value: `${summary.workedDaysCount} ngày (${summary.shiftCount} đợt)`, style: S.CELL },
-      { kind: 'str', value: `${formatDurationLong(summary.totalMinutes)} (${formatDecimalHours(summary.totalMinutes)}h)`, style: S.CELL },
-    ],
-  );
+  // Totals row
+  const loanSummaryNote =
+    summary.totalBorrowed > 0 || summary.totalLent > 0
+      ? `Tôi vay -${formatVnd(summary.totalBorrowed)} · Quản lý vay +${formatVnd(summary.totalLent)}`
+      : '';
 
-  if (summary.hourlyRate > 0) {
-    sheet2Rows.push(
-      [
-        { kind: 'str', value: 'Đơn giá / giờ', style: S.CELL },
-        { kind: 'str', value: '', style: S.CELL },
-        { kind: 'num', value: summary.hourlyRate, style: S.TOTAL_MONEY },
-      ],
-      [
-        { kind: 'str', value: 'Tiền công tạm tính', style: S.CELL },
-        { kind: 'str', value: '', style: S.CELL },
-        { kind: 'num', value: summary.estimatedPay, style: S.TOTAL_MONEY },
-      ],
-    );
-  }
+  rows.push([
+    { kind: 'str', value: '', style: S.TOTAL_LABEL },
+    { kind: 'str', value: 'TỔNG CỘNG', style: S.TOTAL_LABEL },
+    { kind: 'str', value: `${summary.workedDaysCount} ngày`, style: S.TOTAL_CENTER },
+    { kind: 'str', value: '', style: S.TOTAL_LABEL },
+    { kind: 'str', value: '', style: S.TOTAL_LABEL },
+    { kind: 'str', value: `${summary.shiftCount} đợt`, style: S.TOTAL_CENTER },
+    { kind: 'str', value: formatDurationCompact(summary.totalMinutes), style: S.TOTAL_CENTER },
+    { kind: 'num', value: Number((summary.totalMinutes / 60).toFixed(2)), style: S.TOTAL_DEC },
+    {
+      kind: 'num',
+      value: summary.netLoan,
+      style: summary.netLoan < 0 ? S.TOTAL_BORROW : S.TOTAL_LEND,
+    },
+    { kind: 'str', value: loanSummaryNote, style: S.TOTAL_LABEL },
+  ]);
 
-  sheet2Rows.push(
-    [
-      { kind: 'str', value: 'Tổng tôi vay / ứng (-)', style: S.CELL },
-      { kind: 'str', value: 'Chưa thanh toán riêng', style: S.CELL },
-      { kind: 'num', value: -summary.totalBorrowed, style: S.BORROW_MONEY },
-    ],
-    [
-      { kind: 'str', value: 'Tổng quản lý vay / chi hộ (+)', style: S.CELL },
-      { kind: 'str', value: 'Chưa thanh toán riêng', style: S.CELL },
-      { kind: 'num', value: summary.totalLent, style: S.LEND_MONEY },
-    ],
-    [
-      { kind: 'str', value: 'Cộng / Trừ vay ứng', style: S.TOTAL_LABEL },
-      { kind: 'str', value: '', style: S.TOTAL_LABEL },
-      { kind: 'num', value: summary.netLoan, style: summary.netLoan >= 0 ? S.LEND_MONEY : S.BORROW_MONEY },
-    ],
-    [
-      { kind: 'str', value: summary.hourlyRate > 0 ? 'THỰC NHẬN DỰ KIẾN' : 'TỔNG CỘNG / TRỪ TIỀN', style: S.TOTAL_LABEL },
-      { kind: 'str', value: '', style: S.TOTAL_LABEL },
-      { kind: 'num', value: summary.takeHome, style: S.TOTAL_MONEY },
-    ],
-  );
-
-  const sheet1Xml = buildSheetXml(sheet1Rows, [6, 13, 12, 11, 13, 10, 12, 13, 28]);
-  const sheet2Xml = buildSheetXml(sheet2Rows, [28, 22, 28, 18, 18, 28]);
+  const sheet1Xml = buildSheetXml(rows, [6, 13, 11, 15, 15, 15, 11, 12, 18, 34]);
 
   return buildZip([
     { name: '[Content_Types].xml', data: encodeUtf8(CONTENT_TYPES_XML) },
@@ -464,6 +446,5 @@ export function generateMonthExcelBytes(summary: MonthSummary, userName = ''): U
     { name: 'xl/_rels/workbook.xml.rels', data: encodeUtf8(WORKBOOK_RELS_XML) },
     { name: 'xl/styles.xml', data: encodeUtf8(STYLES_XML) },
     { name: 'xl/worksheets/sheet1.xml', data: encodeUtf8(sheet1Xml) },
-    { name: 'xl/worksheets/sheet2.xml', data: encodeUtf8(sheet2Xml) },
   ]);
 }
