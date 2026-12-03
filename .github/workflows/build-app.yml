@@ -51,6 +51,13 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
+      - name: Convert custom notification sound to WAV for iOS
+        run: |
+          if [ -f assets/audio/audio_notification.mp3 ]; then
+            afconvert -f WAVE -d LEI16@22050 -c 1 assets/audio/audio_notification.mp3 assets/audio/audio_notification.wav
+            node -e "const fs=require('fs');const s=fs.readFileSync('app.json','utf8').replace('audio_notification.mp3','audio_notification.wav');fs.writeFileSync('app.json',s);"
+          fi
+
       - name: Prebuild native iOS project
         env:
           EXPO_NO_TELEMETRY: '1'
@@ -161,6 +168,12 @@ jobs:
             echo "reactNativeArchitectures=arm64-v8a" >> android/gradle.properties
           fi
           printf '\nandroid {\n  packaging {\n    jniLibs {\n      useLegacyPackaging = true\n    }\n  }\n}\n' >> android/app/build.gradle
+          mkdir -p android/app/src/main/res/raw
+          cat > android/app/src/main/res/raw/keep.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources xmlns:tools="http://schemas.android.com/tools"
+              tools:keep="@raw/audio_notification,@drawable/notification_large_icon" />
+          EOF
           tail -n 15 android/gradle.properties
 
       - name: Build Release APK

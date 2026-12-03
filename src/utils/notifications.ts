@@ -16,8 +16,10 @@ export type PushActionResult = {
   supportState?: PushSupportState;
 };
 
-const CHANNEL_ID = 'daily-reminder';
+const LEGACY_CHANNEL_ID = 'daily-reminder';
+const CHANNEL_ID = 'daily-reminder-meow-v1';
 const REMINDER_IDENTIFIER = 'tinyshift-daily-reminder';
+const SOUND_FILE = Platform.OS === 'ios' ? 'audio_notification.wav' : 'audio_notification.mp3';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -30,10 +32,11 @@ Notifications.setNotificationHandler({
 
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
+  await Notifications.deleteNotificationChannelAsync(LEGACY_CHANNEL_ID).catch(() => {});
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Nhắc chấm công hằng ngày',
     importance: Notifications.AndroidImportance.HIGH,
-    sound: 'default',
+    sound: SOUND_FILE,
     vibrationPattern: [0, 220, 140, 220],
     lightColor: '#E57A63',
     enableVibrate: true,
@@ -97,7 +100,7 @@ export async function syncReminderPush(reminder: ReminderSettings): Promise<Push
       content: {
         title,
         body,
-        sound: 'default',
+        sound: SOUND_FILE,
         color: '#E57A63',
       },
       trigger: {
@@ -137,7 +140,7 @@ export async function sendTestPush(reminder: ReminderSettings): Promise<PushActi
       content: {
         title: reminder.title.trim() || 'Nhắc chấm công 🌸',
         body: reminder.message.trim() || 'Đến giờ chấm công hôm nay rồi, đừng quên ghi lại nha!',
-        sound: 'default',
+        sound: SOUND_FILE,
         color: '#E57A63',
       },
       trigger: null,

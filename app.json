@@ -49,7 +49,10 @@
         {
           "largeIcon": "./assets/logo/icon.png",
           "color": "#E57A63",
-          "defaultChannel": "daily-reminder",
+          "defaultChannel": "daily-reminder-meow-v1",
+          "sounds": [
+            "./assets/audio/audio_notification.mp3"
+          ],
           "enableRemoteNotifications": false
         }
       ]
