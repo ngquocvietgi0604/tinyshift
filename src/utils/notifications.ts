@@ -16,10 +16,10 @@ export type PushActionResult = {
   supportState?: PushSupportState;
 };
 
-const LEGACY_CHANNEL_ID = 'daily-reminder';
-const CHANNEL_ID = 'daily-reminder-meow-v1';
+const LEGACY_CHANNEL_IDS = ['daily-reminder', 'daily-reminder-meow-v1'];
+const CHANNEL_ID = 'daily-reminder-meow-v2';
 const REMINDER_IDENTIFIER = 'tinyshift-daily-reminder';
-const SOUND_FILE = Platform.OS === 'ios' ? 'audio_notification.wav' : 'audio_notification.mp3';
+const SOUND_FILE = 'audio_notification.wav';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -32,11 +32,17 @@ Notifications.setNotificationHandler({
 
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  await Notifications.deleteNotificationChannelAsync(LEGACY_CHANNEL_ID).catch(() => {});
+  for (const oldId of LEGACY_CHANNEL_IDS) {
+    await Notifications.deleteNotificationChannelAsync(oldId).catch(() => {});
+  }
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Nhắc chấm công hằng ngày',
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: Notifications.AndroidImportance.MAX,
     sound: SOUND_FILE,
+    audioAttributes: {
+      usage: Notifications.AndroidAudioUsage.NOTIFICATION,
+      contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+    },
     vibrationPattern: [0, 220, 140, 220],
     lightColor: '#E57A63',
     enableVibrate: true,

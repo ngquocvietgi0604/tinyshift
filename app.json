@@ -38,6 +38,15 @@
     "plugins": [
       "expo-router",
       [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFEFE2",
+          "image": "./assets/logo/icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain"
+        }
+      ],
+      [
         "expo-media-library",
         {
           "savePhotosPermission": "Cho phép TinyShift lưu ảnh bảng công vào thư viện ảnh.",
@@ -49,7 +58,7 @@
         {
           "largeIcon": "./assets/logo/icon.png",
           "color": "#E57A63",
-          "defaultChannel": "daily-reminder-meow-v1",
+          "defaultChannel": "daily-reminder-meow-v2",
           "sounds": [
             "./assets/audio/audio_notification.mp3"
           ],

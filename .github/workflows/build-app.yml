@@ -143,6 +143,15 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
+      - name: Convert custom notification sound to WAV for Android
+        run: |
+          if [ -f assets/audio/audio_notification.mp3 ]; then
+            command -v ffmpeg >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+            ffmpeg -y -i assets/audio/audio_notification.mp3 -ar 44100 -ac 1 -c:a pcm_s16le assets/audio/audio_notification.wav
+            node -e "const fs=require('fs');const s=fs.readFileSync('app.json','utf8').replace('audio_notification.mp3','audio_notification.wav');fs.writeFileSync('app.json',s);"
+            ls -lh assets/audio/audio_notification.wav
+          fi
+
       - name: Prebuild native Android project
         env:
           EXPO_NO_TELEMETRY: '1'
@@ -174,6 +183,7 @@ jobs:
           <resources xmlns:tools="http://schemas.android.com/tools"
               tools:keep="@raw/audio_notification,@drawable/notification_large_icon" />
           EOF
+          ls -lh android/app/src/main/res/raw/
           tail -n 15 android/gradle.properties
 
       - name: Build Release APK

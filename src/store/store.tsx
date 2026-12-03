@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { THEMES, type Palette } from '../theme';
 import type { AppState, LoanDirection, LoanEntry, QuickPreset, Settings, ShiftEntry } from '../types';
+import { syncReminderPush } from '../utils/notifications';
 import { appReducer, initialState } from './reducer';
 
 const STORAGE_KEY = 'tinyshift:state:v1';
@@ -49,6 +51,15 @@ export function TinyShiftProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
+
+  const syncedNativeRef = useRef(false);
+  useEffect(() => {
+    if (!ready || Platform.OS === 'web' || syncedNativeRef.current) return;
+    syncedNativeRef.current = true;
+    if (latestRef.current.settings.reminder.enabled) {
+      syncReminderPush(latestRef.current.settings.reminder).catch(() => {});
+    }
+  }, [ready]);
 
   useEffect(() => {
     if (!ready) return;
