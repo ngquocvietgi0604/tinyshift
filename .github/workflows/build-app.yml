@@ -163,27 +163,24 @@ jobs:
           sed -i '/^android\.enableMinifyInReleaseBuilds=/d' android/gradle.properties
           sed -i '/^android\.enableShrinkResourcesInReleaseBuilds=/d' android/gradle.properties
           sed -i '/^android\.enablePngCrunchInReleaseBuilds=/d' android/gradle.properties
+          sed -i '/^expo\.useLegacyPackaging=/d' android/gradle.properties
           sed -i '/^org\.gradle\.parallel=/d' android/gradle.properties
           {
             echo ""
             echo "android.enableProguardInReleaseBuilds=true"
             echo "android.enableMinifyInReleaseBuilds=true"
-            echo "android.enableShrinkResourcesInReleaseBuilds=true"
+            echo "android.enableShrinkResourcesInReleaseBuilds=false"
             echo "android.enablePngCrunchInReleaseBuilds=true"
+            echo "expo.useLegacyPackaging=true"
             echo "org.gradle.parallel=true"
           } >> android/gradle.properties
           if [ "${{ inputs.android_abi }}" = "arm64-v8a" ]; then
             sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
             echo "reactNativeArchitectures=arm64-v8a" >> android/gradle.properties
           fi
-          printf '\nandroid {\n  packaging {\n    jniLibs {\n      useLegacyPackaging = true\n    }\n  }\n}\n' >> android/app/build.gradle
-          mkdir -p android/app/src/main/res/raw
-          cat > android/app/src/main/res/raw/keep.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources xmlns:tools="http://schemas.android.com/tools"
-              tools:keep="@raw/audio_notification,@drawable/notification_large_icon" />
-          EOF
+          node scripts/patch-android-sound.mjs
           ls -lh android/app/src/main/res/raw/
+          grep -n "audio_notification" android/app/src/main/AndroidManifest.xml
           tail -n 15 android/gradle.properties
 
       - name: Build Release APK
@@ -198,11 +195,15 @@ jobs:
             ./gradlew assembleRelease --no-daemon
           fi
 
-      - name: Rename TinyShift.apk
+      - name: Rename and verify TinyShift.apk contains custom sound
         run: |
           APK_PATH=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)
           cp "$APK_PATH" TinyShift.apk
           ls -lh TinyShift.apk
+          echo "=== Checking audio_notification inside TinyShift.apk ==="
+          unzip -l TinyShift.apk | grep -E '\.(wav|mp3)$' || (echo "ERROR: No audio file found inside APK!" && exit 1)
+          unzip -p TinyShift.apk resources.arsc | grep -a "audio_notification" >/dev/null || (echo "ERROR: audio_notification missing from resources.arsc!" && exit 1)
+          echo "VERIFIED: audio_notification.wav and resource entry are present inside TinyShift.apk!"
 
       - name: Upload TinyShift.apk artifact
         uses: actions/upload-artifact@v4

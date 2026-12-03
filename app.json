@@ -58,7 +58,7 @@
         {
           "largeIcon": "./assets/logo/icon.png",
           "color": "#E57A63",
-          "defaultChannel": "daily-reminder-meow-v2",
+          "defaultChannel": "daily-reminder-meow-v3",
           "sounds": [
             "./assets/audio/audio_notification.mp3"
           ],

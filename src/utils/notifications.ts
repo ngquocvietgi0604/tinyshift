@@ -16,8 +16,8 @@ export type PushActionResult = {
   supportState?: PushSupportState;
 };
 
-const LEGACY_CHANNEL_IDS = ['daily-reminder', 'daily-reminder-meow-v1'];
-const CHANNEL_ID = 'daily-reminder-meow-v2';
+const LEGACY_CHANNEL_IDS = ['daily-reminder', 'daily-reminder-meow-v1', 'daily-reminder-meow-v2'];
+const CHANNEL_ID = 'daily-reminder-meow-v3';
 const REMINDER_IDENTIFIER = 'tinyshift-daily-reminder';
 const SOUND_FILE = 'audio_notification.wav';
 
