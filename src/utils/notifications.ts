@@ -129,34 +129,3 @@ export async function syncReminderPush(reminder: ReminderSettings): Promise<Push
     };
   }
 }
-
-export async function sendTestPush(reminder: ReminderSettings): Promise<PushActionResult> {
-  try {
-    await ensureAndroidChannel();
-    const granted = await ensurePermission();
-    if (!granted) {
-      return {
-        ok: false,
-        supportState: 'denied',
-        message: 'Bạn chưa cho phép quyền thông báo cho TinyShift.',
-      };
-    }
-
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: reminder.title.trim() || 'Nhắc chấm công 🌸',
-        body: reminder.message.trim() || 'Đến giờ chấm công hôm nay rồi, đừng quên ghi lại nha!',
-        sound: SOUND_FILE,
-        color: '#E57A63',
-      },
-      trigger: null,
-    });
-
-    return { ok: true, message: 'Đã gửi thử thông báo 🔔' };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : 'Gửi thử thông báo thất bại.',
-    };
-  }
-}
