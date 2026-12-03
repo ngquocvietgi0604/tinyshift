@@ -248,7 +248,7 @@ export function ExportSheet({ visible, summary, userName, palette, onClose, onNo
                 onPress={handleExportExcel}
                 disabled={busy}
                 style={({ pressed }) => [
-                  styles.primaryBtn,
+                  styles.excelExportBtn,
                   { backgroundColor: palette.lend, opacity: pressed || busy ? 0.8 : 1 },
                 ]}
               >
@@ -333,6 +333,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACE.sm,
     paddingVertical: 13,
+    borderRadius: RADIUS.md,
+  },
+  excelExportBtn: {
+    width: '100%',
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACE.sm,
+    paddingVertical: 13,
+    paddingHorizontal: SPACE.lg,
     borderRadius: RADIUS.md,
   },
   secondaryBtn: {
